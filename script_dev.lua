@@ -2,8 +2,56 @@ local _L = {}
 local _VARARGS = ...
 local _mainOk, _mainErr = xpcall(function()
 
+_L._env = function()
+    if type(getgenv) == "function" then
+        local ok, res = pcall(getgenv)
+        if ok and type(res) == "table" then
+            return res
+        end
+    end
+    return _G
+end
+_L._load = function(srcText, chunkName)
+    local loader = (type(loadstring) == "function" and loadstring) or (type(load) == "function" and load) or nil
+    if type(loader) ~= "function" then
+        return nil, "loadstring/load unavailable"
+    end
+    return loader(srcText, chunkName)
+end
+_L._getHttpReq = function()
+    local req = (type(syn) == "table" and type(syn.request) == "function" and syn.request)
+        or (type(http) == "table" and type(http.request) == "function" and http.request)
+        or (type(fluxus) == "table" and type(fluxus.request) == "function" and fluxus.request)
+        or (type(krnl) == "table" and type(krnl.request) == "function" and krnl.request)
+        or (type(delta) == "table" and type(delta.request) == "function" and delta.request)
+        or (type(http_request) == "function" and http_request)
+        or (type(request) == "function" and request)
+    if not req then
+        local env = _L._env()
+        req = (type(env.request) == "function" and env.request)
+            or (type(env.http_request) == "function" and env.http_request)
+    end
+    return req
+end
+_L._httpGet = function(url)
+    if type(game) == "userdata" or type(game) == "table" then
+        local okHG, hg = pcall(function() return game.HttpGet end)
+        if okHG and type(hg) == "function" then
+            return game:HttpGet(url)
+        end
+    end
+    local req = _L._getHttpReq()
+    if type(req) == "function" then
+        local res = req({ Url = url, Method = "GET" })
+        if type(res) == "table" and type(res.Body) == "string" then
+            return res.Body
+        end
+    end
+    error("HttpGet/request unavailable")
+end
+
 local DEV_MODE = true
-if getgenv and getgenv().RAILHUB_DEV_MODE ~= nil then
+if type(getgenv) == "function" and getgenv().RAILHUB_DEV_MODE ~= nil then
     DEV_MODE = getgenv().RAILHUB_DEV_MODE == true
 elseif rawget(_G, "RAILHUB_DEV_MODE") ~= nil then
     DEV_MODE = rawget(_G, "RAILHUB_DEV_MODE") == true
@@ -16,7 +64,7 @@ local v_3 = "free"
 local v_4 = false ~= false
 local v_5 = true ~= false
 if type(v_1) ~= "table" or type(v_1.token) ~= "string" or v_1.token == "" then
-    local v_6 = getgenv and getgenv().__RAIL_session or rawget(_G, "__RAIL_session") or shared and shared.__RAIL_session
+    local v_6 = type(getgenv) == "function" and getgenv().__RAIL_session or rawget(_G, "__RAIL_session") or type(shared) == "table" and shared.__RAIL_session
     if type(v_6) == "table" and type(v_6.token) == "string" and v_6.token ~= "" then
         v_1 = v_6
     end
@@ -47,9 +95,10 @@ if not DEV_MODE and (type(v_1) ~= "table" or type(v_1.token) ~= "string" or v_1.
 end
 _G.RAILhub_KeyAuthorized = nil
 _G.__RAIL_GATE = nil
-if getgenv then
-    getgenv().RAILhub_KeyAuthorized = nil
-    getgenv().__RAIL_GATE = nil
+if type(getgenv) == "function" then
+    local _g = getgenv()
+    _g.RAILhub_KeyAuthorized = nil
+    _g.__RAIL_GATE = nil
 end
 if shared then
     shared.RAILhub_KeyAuthorized = nil
@@ -80,10 +129,10 @@ local fn_8 = function()
     local v_6 = nil
     pcall(function()
         local v_1 = "rbxcache/device_id.dat"
-        if readfile and isfile and isfile("rbxcache/device_id.dat") then
-            local v_2 = readfile(v_1)
-            if type(v_2) == "string" and v_2 ~= "" then
-                v_6 = v_2:gsub("%s+", "")
+        if type(readfile) == "function" and type(isfile) == "function" and isfile("rbxcache/device_id.dat") then
+            local devId_2 = readfile(v_1)
+            if type(devId_2) == "string" and devId_2 ~= "" then
+                v_6 = devId_2:gsub("%s+", "")
             end
         end
     end)
@@ -129,9 +178,9 @@ end
 local tbl_10 = { "https://5.180.147.216.nip.io", "https://157.22.193.72.nip.io" }
 local v_11 = "/validate"
 local fn_12 = function()
-    local v_1 = syn and syn.request or request or http_request or http and http.request
+    local req_fn_1 = _L._getHttpReq()
     local res_2 = game:GetService("HttpService")
-    if type(v_1) ~= "function" then
+    if type(req_fn_1) ~= "function" then
         return nil, "REQUEST_UNAVAILABLE"
     end
     local r_3, r_4 = pcall(game.GetService, game, "Players")
@@ -139,12 +188,12 @@ local fn_12 = function()
     local r_6, r_7, r_8, r_9 = fn_8()
     local v_10 = "unknown"
     pcall(function()
-        if identifyexecutor then
+        if type(identifyexecutor) == "function" then
             local r_1, r_2 = identifyexecutor()
             if r_1 and tostring(r_1) ~= "" then
                 v_10 = tostring(r_1) .. (r_2 and " " .. tostring(r_2) or "")
             end
-        elseif getexecutorname then
+        elseif type(getexecutorname) == "function" then
             local tostring_3 = tostring
             tostring_3 = tostring_3(getexecutorname())
             v_10 = tostring_3
@@ -175,9 +224,9 @@ local fn_12 = function()
     local v_16 = 1
     for i_17 = tbl_14, v_15, v_16 do
         local r_18, r_19, r_20 = ipairs(tbl_10)
-        for k_21, v_22 in r_18 do
+        for k_21, v_22 in r_18, r_19, r_20 do
             local r_23, r_24 = pcall(function()
-                return v_1({
+                return req_fn_1({
                     Url = v_22 .. v_11,
                     Method = "POST",
                     Headers = { ["Content-Type"] = "application/json", ["User-Agent"] = "Roblox/0" },
@@ -257,7 +306,7 @@ if type(r_13) ~= "string" or #r_13 ~= 64 then
     v_16(fn_15(r_14))
 end
 if v_4 then
-    if getgenv then
+    if type(getgenv) == "function" then
         getgenv().__RAIL_GATE = r_13
     end
     _G.__RAIL_GATE = r_13
@@ -266,7 +315,7 @@ if v_4 then
     end
 end
 _G.RAILhub_KeyAuthorized = true
-if getgenv then
+if type(getgenv) == "function" then
     getgenv().RAILhub_KeyAuthorized = true
 end
 if shared then
@@ -293,21 +342,22 @@ end
 if type(v_1) == "table" then
     local v_17 = type(v_1.data) == "table" and v_1.data or {}
     local v_20 = v_17.is_premium == true or v_17.is_paid == true or v_1.isPaid == true or v_1.tier == "paid" or v_17.folder_name and (tostring(v_17.folder_name):lower() == "paid" or tostring(v_17.folder_name):lower() == "giveaway")
-    local v_21 = tostring(v_17.key or v_1.key or getgenv and getgenv().SCRIPT_KEY or rawget(_G, "SCRIPT_KEY") or "")
+    local v_21 = tostring(v_17.key or v_1.key or type(getgenv) == "function" and getgenv().SCRIPT_KEY or rawget(_G, "SCRIPT_KEY") or "")
     local v_22 = v_17.expires_at or type(v_1.exp) == "number" and math.floor(v_1.exp / 1000) or nil
     local v_23 = v_17.folder_name or v_20 and "Paid" or "Free"
     local v_24 = v_17.is_lifetime == true or v_20 and not (v_17.expires_at or type(v_1.exp) == "number" and math.floor(v_1.exp / 1000) or nil)
-    if getgenv then
+    if type(getgenv) == "function" then
+        local _g = getgenv()
         if v_21 ~= "" then
-            getgenv().JD_KEY = v_21
-            getgenv().SCRIPT_KEY = v_21
+            _g.JD_KEY = v_21
+            _g.SCRIPT_KEY = v_21
         end
-        getgenv().JD_EXPIRES_AT = v_22
-        getgenv().JD_IS_PREMIUM = v_20
-        getgenv().JD_FOLDER_NAME = v_23
-        getgenv().JD_IS_LIFETIME = v_24
-        getgenv().JD_RAW_RESPONSE = v_17
-        getgenv().JD_REASON = "KEY_VALID"
+        _g.JD_EXPIRES_AT = v_22
+        _g.JD_IS_PREMIUM = v_20
+        _g.JD_FOLDER_NAME = v_23
+        _g.JD_IS_LIFETIME = v_24
+        _g.JD_RAW_RESPONSE = v_17
+        _g.JD_REASON = "KEY_VALID"
     end
     if v_21 ~= "" then
         _G.JD_KEY = v_21
@@ -333,7 +383,7 @@ if type(v_1) == "table" then
     end
 end
 if v_5 then
-    if getgenv then
+    if type(getgenv) == "function" then
         getgenv().__RAIL_session = nil
     end
     if rawget(_G, "__RAIL_session") ~= nil then
@@ -344,7 +394,7 @@ if v_5 then
     end
 elseif task and task.delay then
     task.delay(15, function()
-        if getgenv then
+        if type(getgenv) == "function" then
             getgenv().__RAIL_session = nil
         end
         if rawget(_G, "__RAIL_session") ~= nil then
@@ -459,7 +509,12 @@ local fn_51 = function(arg1)
             appendfile(v_49, v_1)
         elseif type(writefile) == "function" then
             local v_2 = ""
-            v_2 = type(isfile) ~= "function" or not isfile(v_49) or type(readfile) ~= "function" or readfile(v_49) or ""
+            if type(isfile) == "function" and isfile(v_49) and type(readfile) == "function" then
+                local _okRf, _rf = pcall(readfile, v_49)
+                if _okRf and type(_rf) == "string" then
+                    v_2 = _rf
+                end
+            end
             writefile(v_49, v_2 .. v_1)
         end
     end)
@@ -467,11 +522,11 @@ end
 _L._bootLog = fn_51
 fn_51("exec start")
 pcall(function()
-    if getgenv then
-        getgenv()._YBA_HasEverLoaded = false
-        getgenv()._YBA_PlayerGuiBlockerHook = nil
-        getgenv()._YBA_WorkspaceBlockerHook = nil
-        getgenv()._YBA_CameraGuardHook = nil
+    if true then
+        _L._env()._YBA_HasEverLoaded = false
+        _L._env()._YBA_PlayerGuiBlockerHook = nil
+        _L._env()._YBA_WorkspaceBlockerHook = nil
+        _L._env()._YBA_CameraGuardHook = nil
     end
     local v_1 = sethiddenproperty or set_hidden_property or sethiddenprop
     local res_2 = game:GetService("RunService")
@@ -505,7 +560,7 @@ u_53 = function(arg1, arg2)
     local r_3, r_4, r_5 = pairs(arg1)
     local v_6 = true
     local v_7 = 0
-    for k_8 in r_3 do
+    for k_8 in r_3, r_4, r_5 do
         if type(k_8) ~= "number" or k_8 < 1 or k_8 % 1 ~= 0 then
             v_6 = false
             break
@@ -526,7 +581,7 @@ u_53 = function(arg1, arg2)
         r_4 = pairs
         r_5 = arg1
         local r_11, r_12, r_13 = r_4(r_5)
-        for k_14, v_15 in r_11 do
+        for k_14, v_15 in r_11, r_12, r_13 do
             local v_16 = tostring(k_14)
             r_3[v_16] = u_53(v_15, arg2)
         end
@@ -659,7 +714,7 @@ _L.v_66 = function()
             table.clear(v_57)
         else
             local r_1, r_2, r_3 = pairs(v_57)
-            for k_4 in r_1 do
+            for k_4 in r_1, r_2, r_3 do
                 v_57[k_4] = nil
             end
         end
@@ -725,7 +780,7 @@ _L.fn_68 = function()
     local v_4 = tonumber(v_36 and v_36.UserId) or 0
     local v_5 = os.time()
     local r_6, r_7, r_8 = ipairs(r_3)
-    for k_9, v_10 in r_6 do
+    for k_9, v_10 in r_6, r_7, r_8 do
         local v_12 = type(v_10) == "string" and _L.fn_67(v_10) or nil
         if v_12 and tonumber(v_12.time) and v_5 - tonumber(v_12.time) < 180 then
             local v_13 = tostring(v_12.account or "")
@@ -749,7 +804,7 @@ _L.fn_68 = function()
     return tbl_1
 end
 _L.v_69 = v_52 .. "/config_push.json"
-getgenv()._YBA_CopySettings = function(arg1, arg2)
+_L._env()._YBA_CopySettings = function(arg1, arg2)
     if type(writefile) ~= "function" then
         return false, "no_writefile"
     end
@@ -759,7 +814,7 @@ getgenv()._YBA_CopySettings = function(arg1, arg2)
         v_2 = {}
     end
     local r_3, r_4, r_5 = pairs(v_57)
-    for k_6, v_7 in r_3 do
+    for k_6, v_7 in r_3, r_4, r_5 do
         if not tbl_60[k_6] then
             v_2[k_6] = v_7
         end
@@ -771,7 +826,7 @@ getgenv()._YBA_CopySettings = function(arg1, arg2)
     r_3 = pairs
     r_4 = arg2
     r_3, r_4, r_5 = r_3(r_4)
-    for k_8, v_9 in r_3 do
+    for k_8, v_9 in r_3, r_4, r_5 do
         if not tbl_60[k_8] then
             v_2[k_8] = v_9
         end
@@ -783,7 +838,7 @@ getgenv()._YBA_CopySettings = function(arg1, arg2)
     r_4 = pairs
     r_5 = tbl_60
     local r_10, r_11, r_12 = r_4(r_5)
-    for k_13 in r_10 do
+    for k_13 in r_10, r_11, r_12 do
         local v_14 = arg2[k_13]
         if v_14 == nil then
             v_14 = _L.v_65(k_13)
@@ -796,14 +851,14 @@ getgenv()._YBA_CopySettings = function(arg1, arg2)
     r_11 = ipairs
     r_12 = v_1
     local r_15, r_16, r_17 = r_11(r_12)
-    for k_18, v_19 in r_15 do
+    for k_18, v_19 in r_15, r_16, r_17 do
         r_10[#r_10 + 1] = v_19.uid
         pcall(function()
             local v_1 = v_52
             v_1 = v_1 .. "/account_" .. tostring(v_19.uid) .. ".json"
             local v_2 = _L.fn_67(v_1) or {}
             local r_3, r_4, r_5 = pairs(r_3)
-            for k_6, v_7 in r_3 do
+            for k_6, v_7 in r_3, r_4, r_5 do
                 v_2[k_6] = v_7
             end
             r_3 = writefile
@@ -828,17 +883,8 @@ getgenv()._YBA_CopySettings = function(arg1, arg2)
     r_16 = r_16.time
     r_16 = r_16()
     r_15.time = r_16
-    r_16 = tonumber
-    r_17 = v_36
-    if r_17 and not r_16 or not r_17 and true then
-        r_16 = 0
-    end
-    r_15.from = r_16
-    r_16 = tostring
-    r_17 = v_36
-    r_17 = r_17 and r_17 or ""
-    r_16 = r_16(r_17)
-    r_15.fromName = r_16
+    r_15.from = tonumber(v_36 and v_36.UserId) or 0
+    r_15.fromName = tostring(v_36 and v_36.Name or "")
     r_16 = arg1 and true or false
     r_15.rejoin = r_16
     r_15.targets = r_10
@@ -851,7 +897,7 @@ getgenv()._YBA_CopySettings = function(arg1, arg2)
     local JSONEncode_21 = res_39.JSONEncode
     local v_22 = res_39
     r_16 = r_16(r_17, tostring_20, JSONEncode_21(v_22, u_53(r_15)))
-    r_17 = getgenv
+    r_17 = _L._env
     r_17 = r_17()
     tostring_20 = r_15.id
     r_17._YBA_LastConfigPushId = tostring_20
@@ -868,26 +914,27 @@ _L.v_75 = nil
 _L.v_76 = nil
 _L.v_77 = nil
 _L.v_78 = nil
-if getgenv()._YBA_LastConfigPushId == nil then
-    getgenv()._YBA_LastConfigPushId = _L.v_70 and _L.v_70.id or ""
+if _L._env()._YBA_LastConfigPushId == nil then
+    _L._env()._YBA_LastConfigPushId = _L.v_70 and _L.v_70.id or ""
 end
 task_27.spawn(function()
     while true do
         task_27.wait(3)
         pcall(function()
             local v_3 = _L.fn_67(_L.v_69)
-            if not v_3 or v_3.id == nil or v_3.id == getgenv()._YBA_LastConfigPushId then
+            if not v_3 or v_3.id == nil or v_3.id == _L._env()._YBA_LastConfigPushId then
                 return
             end
-            getgenv()._YBA_LastConfigPushId = v_3.id
+            _L._env()._YBA_LastConfigPushId = v_3.id
             local v_5 = tonumber(v_36 and v_36.UserId) or 0
-            if tonumber(v_3.from) == v_5 or (v_3.ts and 120 < os.time() - (tonumber(v_3.ts) or 0)) then
+            local _pushTime = tonumber(v_3.ts or v_3.time)
+            if tonumber(v_3.from) == v_5 or (_pushTime and 120 < os.time() - _pushTime) then
                 return
             end
             local ipairs_7 = ipairs
             local r_8, r_9, r_10 = ipairs_7(type(v_3.targets) == "table" and v_3.targets or {})
             local v_11 = false
-            for k_12, v_13 in r_8 do
+            for k_12, v_13 in r_8, r_9, r_10 do
                 if tonumber(v_13) == v_5 then
                     v_11 = true
                     break
@@ -897,12 +944,9 @@ task_27.spawn(function()
                 return
             end
             r_8 = pairs
-            r_9 = type
-            r_10 = v_3.flags
-            r_9 = r_9(r_10)
-            r_9 = r_9 == "table" and r_9 or {}
+            r_9 = type(v_3.flags) == "table" and v_3.flags or {}
             r_8, r_9, r_10 = r_8(r_9)
-            for k_14, v_15 in r_8 do
+            for k_14, v_15 in r_8, r_9, r_10 do
                 if not tbl_60[k_14] then
                     v_57[k_14] = v_15
                 end
@@ -910,7 +954,7 @@ task_27.spawn(function()
             r_8 = pairs
             r_9 = tbl_60
             r_8, r_9, r_10 = r_8(r_9)
-            for k_16 in r_8 do
+            for k_16 in r_8, r_9, r_10 do
                 local v_17 = type(v_3.account) == "table" and v_3.account[k_16] or nil
                 if v_17 ~= nil then
                     tbl_59[k_16] = v_17
@@ -924,7 +968,7 @@ task_27.spawn(function()
             r_10 = r_10(v_3.fromName)
             r_9 = r_9 .. r_10
             r_8(r_9)
-            r_8 = getgenv
+            r_8 = _L._env
             r_8 = r_8()
             r_8 = r_8._YBA_notifyFn
             if r_8 then
@@ -932,12 +976,11 @@ task_27.spawn(function()
                 r_10 = r_8
                 r_9(r_10, "Multi-Window", "Settings received from " .. tostring(v_3.fromName) .. (v_3.rejoin and " - rejoining to apply them" or " - applying now"))
             end
-            r_9 = getgenv
+            r_9 = _L._env
             r_9 = r_9()
             r_9 = r_9._YBA_ApplyLiveSettings
-            r_10 = type
-            r_10 = r_10(r_9)
-            if r_10 == "function" and r_10 == "table" then
+            r_10 = type(r_9)
+            if r_10 == "function" then
                 r_10 = task_27
                 r_10 = r_10.spawn
                 r_10(function()
@@ -955,10 +998,10 @@ task_27.spawn(function()
                     wait_1(math.random(0, 40) / 10)
                     wait_1 = tick
                     wait_1 = wait_1()
-                    while tick() - wait_1 < 25 and (getgenv()._YBA_SellingBusy or _L.v_77) do
+                    while tick() - wait_1 < 25 and (_L._env()._YBA_SellingBusy or _L.v_77) do
                         task_27.wait(0.5)
                     end
-                    local _YBA_setupAutoReload_2 = getgenv()._YBA_setupAutoReload
+                    local _YBA_setupAutoReload_2 = _L._env()._YBA_setupAutoReload
                     if _YBA_setupAutoReload_2 then
                         pcall(_YBA_setupAutoReload_2, true)
                     end
@@ -1052,7 +1095,7 @@ _L.fn_85 = function(arg1)
     _L.fn_82(arg1)
     local ipairs_1 = ipairs
     local r_2, r_3, r_4 = ipairs_1(arg1:GetDescendants())
-    for k_5, v_6 in r_2 do
+    for k_5, v_6 in r_2, r_3, r_4 do
         _L.fn_82(v_6)
     end
 end
@@ -1065,7 +1108,7 @@ _L.fn_86 = function()
             res_1.Brightness = 1
             local ipairs_2 = ipairs
             local r_3, r_4, r_5 = ipairs_2(res_1:GetChildren())
-            for k_6, v_7 in r_3 do
+            for k_6, v_7 in r_3, r_4, r_5 do
                 if v_7.Name ~= "LocationBlur" and (v_7:IsA("PostProcessEffect") or v_7:IsA("DepthOfFieldEffect") or v_7:IsA("SunRaysEffect") or v_7:IsA("BlurEffect") or v_7:IsA("BloomEffect") or v_7:IsA("ColorCorrectionEffect") or v_7:IsA("Atmosphere") or v_7:IsA("Clouds") or v_7:IsA("Sky")) then
                     pcall(function()
                         if type(v_7.Enabled) == "boolean" then
@@ -1097,7 +1140,7 @@ _L.fn_87 = function()
     if res_1 then
         local ipairs_3 = ipairs
         local r_4, r_5, r_6 = ipairs_3(res_1:GetChildren())
-        for k_7, v_8 in r_4 do
+        for k_7, v_8 in r_4, r_5, r_6 do
             v_2 = _L.fn_84
             v_2 = v_2(v_8)
             if not v_2 then
@@ -1121,7 +1164,7 @@ _L.fn_87 = function()
         effects = true,
         debris = true
     }
-    for k_14, v_15 in r_10 do
+    for k_14, v_15 in r_10, r_11, r_12 do
         if tbl_13[string.lower(v_15.Name)] and not _L.fn_84(v_15) then
             _L.fn_85(v_15)
         end
@@ -1137,7 +1180,7 @@ _L.v_71 = function()
     fn_51("applyRemoveMap: executing map invisibility (Remove Map)")
     _L.fn_87()
     local r_1, r_2, r_3 = ipairs(_L.tbl_88)
-    for k_4, v_5 in r_1 do
+    for k_4, v_5 in r_1, r_2, r_3 do
         pcall(function()
             v_5:Disconnect()
         end)
@@ -1221,7 +1264,7 @@ _L.v_71 = function()
 end
 _L.fn_89 = function()
     local r_1, r_2, r_3 = pairs(_L.tbl_79)
-    for k_4, v_5 in r_1 do
+    for k_4, v_5 in r_1, r_2, r_3 do
         pcall(function()
             if k_4 and k_4.Parent then
                 k_4.Transparency = v_5
@@ -1231,7 +1274,7 @@ _L.fn_89 = function()
     r_1 = pairs
     r_2 = _L.tbl_80
     r_1, r_2, r_3 = r_1(r_2)
-    for k_6, v_7 in r_1 do
+    for k_6, v_7 in r_1, r_2, r_3 do
         pcall(function()
             if k_6 and k_6.Parent then
                 k_6.CastShadow = v_7
@@ -1241,7 +1284,7 @@ _L.fn_89 = function()
     r_1 = pairs
     r_2 = _L.tbl_81
     r_1, r_2, r_3 = r_1(r_2)
-    for k_8, v_9 in r_1 do
+    for k_8, v_9 in r_1, r_2, r_3 do
         pcall(function()
             if k_8 and k_8.Parent then
                 k_8.Enabled = v_9
@@ -1264,7 +1307,7 @@ end
 _L.v_72 = function()
     _L.v_70 = false
     local r_1, r_2, r_3 = ipairs(_L.tbl_88)
-    for k_4, v_5 in r_1 do
+    for k_4, v_5 in r_1, r_2, r_3 do
         pcall(function()
             v_5:Disconnect()
         end)
@@ -1287,7 +1330,7 @@ if _L.v_65 and (_L.v_65("RemoveMap", false) or _L.v_65("RM", false)) or false th
     end)
 end
 pcall(function()
-    if (_L.v_65 and (_L.v_65("Disable3D", false) or _L.v_65("D3D", false)) or false) and (v_26 and false or not v_26 and false) or not (_L.v_65 and (_L.v_65("Disable3D", false) or _L.v_65("D3D", false)) or false) and false then
+    if (_L.v_65 and (_L.v_65("Disable3D", false) or _L.v_65("D3D", false)) or false) and not v_26 then
         tbl_61.Disable3D = true
         fn_51("EARLY: Disable3D flag active, disabling 3D rendering...")
         local res_1 = game:GetService("RunService")
@@ -1326,7 +1369,7 @@ _L.fn_98 = function()
     if v_3 then
         local ipairs_5 = ipairs
         local r_6, r_7, r_8 = ipairs_5(v_3:GetChildren())
-        for k_9, v_10 in r_6 do
+        for k_9, v_10 in r_6, r_7, r_8 do
             v_4 = v_10:IsA("Tool")
             if v_4 and v_4 == "Lucky Arrow" then
                 v_2 = v_2 + 1
@@ -1337,7 +1380,7 @@ _L.fn_98 = function()
     if v_11 then
         local ipairs_12 = ipairs
         local r_13, r_14, r_15 = ipairs_12(v_11:GetChildren())
-        for k_16, v_17 in r_13 do
+        for k_16, v_17 in r_13, r_14, r_15 do
             if v_17:IsA("Tool") and v_17.Name == "Lucky Arrow" then
                 v_2 = v_2 + 1
             end
@@ -1354,10 +1397,10 @@ _L.fn_99 = function()
         return false
     end
     local r_3, r_4, r_5 = ipairs({ v_2.Backpack, v_2.Character })
-    for k_6, v_7 in r_3 do
+    for k_6, v_7 in r_3, r_4, r_5 do
         local ipairs_8 = ipairs
         local r_9, r_10, r_11 = ipairs_8(v_7:GetChildren())
-        for k_12, v_13 in r_9 do
+        for k_12, v_13 in r_9, r_10, r_11 do
             if v_13:IsA("Tool") then
                 return true
             end
@@ -1366,7 +1409,7 @@ _L.fn_99 = function()
     r_3 = false
     return r_3
 end
-_L.v_100 = getgenv()._YBA_FS
+_L.v_100 = _L._env()._YBA_FS
 if not _L.v_100 then
     _L.v_100 = {
         picked = 0,
@@ -1379,7 +1422,7 @@ if not _L.v_100 then
         lastSave = 0,
         samples = {}
     }
-    getgenv()._YBA_FS = _L.v_100
+    _L._env()._YBA_FS = _L.v_100
 end
 _L.v_100.save = function(arg1)
     if not arg1 and os.clock() - (_L.v_100.lastSave or 0) < 3 then
@@ -1439,11 +1482,14 @@ _L.v_100.clear = function()
 end
 _L.v_100.load = function()
     local r_1, r_2 = pcall(function()
+        if type(readfile) ~= "function" or (type(isfile) == "function" and not isfile(_L.v_95)) then
+            return nil
+        end
         local JSONDecode_1 = res_39.JSONDecode
         local v_2 = res_39
         return JSONDecode_1(v_2, readfile(_L.v_95))
     end)
-    if r_1 and type(r_2) == "table" and tonumber(r_2.start) and 0 < tonumber(r_2.start) and v_3 <= 300 then
+    if r_1 and type(r_2) == "table" and tonumber(r_2.start) and 0 < tonumber(r_2.start) and tonumber(r_2.t) and (os.time() - tonumber(r_2.t)) <= 300 then
         local v_4 = _L.v_100
         v_4.startEpoch = tonumber(r_2.start)
         v_4 = _L.v_100
@@ -1584,11 +1630,11 @@ _L.v_100.inventory = function()
     local v_1 = _L.fn_92()
     local r_2, r_3, r_4 = ipairs({ v_1 and v_1:FindFirstChild("Backpack"), v_1 and v_1.Character })
     local tbl_5 = {}
-    for k_6, v_7 in r_2 do
+    for k_6, v_7 in r_2, r_3, r_4 do
         if v_7 then
             local ipairs_8 = ipairs
             local r_9, r_10, r_11 = ipairs_8(v_7:GetChildren())
-            for k_12, v_13 in r_9 do
+            for k_12, v_13 in r_9, r_10, r_11 do
                 if v_13:IsA("Tool") then
                     local v_14 = _L.fn_102(v_13.Name)
                     tbl_5[v_14] = (tbl_5[v_14] or 0) + 1
@@ -1642,7 +1688,7 @@ _L.fn_104 = function(arg1)
     local v_1 = _L.v_100.inventory()
     local r_2, r_3, r_4 = pairs(v_1)
     local v_5 = 0
-    for k_6, v_7 in r_2 do
+    for k_6, v_7 in r_2, r_3, r_4 do
         local v_8 = _L.v_100.priceOf(k_6)
         if v_8 then
             v_5 = v_5 + (v_7 - (arg1.startItems[k_6] or 0)) * v_8
@@ -1651,7 +1697,7 @@ _L.fn_104 = function(arg1)
     r_2 = pairs
     r_3 = arg1.startItems
     r_2, r_3, r_4 = r_2(r_3)
-    for k_9, v_10 in r_2 do
+    for k_9, v_10 in r_2, r_3, r_4 do
         if v_1[k_9] == nil then
             local v_11 = _L.v_100.priceOf(k_9)
             if v_11 then
@@ -1700,7 +1746,7 @@ _L.fn_109 = function()
     if v_3 then
         local ipairs_5 = ipairs
         local r_6, r_7, r_8 = ipairs_5(v_3:GetChildren())
-        for k_9, v_10 in r_6 do
+        for k_9, v_10 in r_6, r_7, r_8 do
             v_4 = v_10:IsA("Tool")
             if v_4 then
                 v_2 = v_2 + 1
@@ -1711,7 +1757,7 @@ _L.fn_109 = function()
     if v_11 then
         local ipairs_12 = ipairs
         local r_13, r_14, r_15 = ipairs_12(v_11:GetChildren())
-        for k_16, v_17 in r_13 do
+        for k_16, v_17 in r_13, r_14, r_15 do
             if v_17:IsA("Tool") then
                 v_2 = v_2 + 1
             end
@@ -1729,7 +1775,7 @@ _L.fn_110 = function(arg1)
     local v_4 = 0
     if _L.v_105 < v_2 then
         local r_5, r_6, r_7 = ipairs(arg1.samples or {})
-        for k_8, v_9 in r_5 do
+        for k_8, v_9 in r_5, r_6, r_7 do
             if v_1 - v_9.t <= _L.v_105 then
                 v_4 = v_9.e
                 startEpoch_3 = v_9.t
@@ -1850,7 +1896,7 @@ _L.fn_137 = function()
     pcall(function()
         tbl_61.ItemFarmEnabled = false
     end)
-    local _YBA_StopAllFarms_1 = getgenv()._YBA_StopAllFarms
+    local _YBA_StopAllFarms_1 = _L._env()._YBA_StopAllFarms
     if type(_YBA_StopAllFarms_1) == "function" then
         pcall(_YBA_StopAllFarms_1)
     else
@@ -1861,7 +1907,7 @@ _L.fn_137 = function()
             end
         end)
         pcall(function()
-            local RAILhub_ToggleAutoPrestige_1 = getgenv().RAILhub_ToggleAutoPrestige
+            local RAILhub_ToggleAutoPrestige_1 = _L._env().RAILhub_ToggleAutoPrestige
             if RAILhub_ToggleAutoPrestige_1 then
                 RAILhub_ToggleAutoPrestige_1(false)
             end
@@ -1892,7 +1938,7 @@ _L.fn_139 = function(arg1)
         if _L.tbl_119.dotsOn then
             _L.tbl_119.dotsOn = false
             local r_5, r_6, r_7 = ipairs(_L.tbl_119.dots)
-            for k_8, v_9 in r_5 do
+            for k_8, v_9 in r_5, r_6, r_7 do
                 v_9.f.Visible = false
                 v_9.shown = false
             end
@@ -1906,7 +1952,7 @@ _L.fn_139 = function(arg1)
     local originX_12 = _L.tbl_119.originX
     local v_13 = _L.tbl_119.frame % 2
     local r_14, r_15, r_16 = ipairs(_L.tbl_119.dots)
-    for k_17, v_18 in r_14 do
+    for k_17, v_18 in r_14, r_15, r_16 do
         v_18.age = v_18.age + arg1
         if v_18.life <= v_18.age then
             _L.fn_124(v_18, false)
@@ -1958,7 +2004,7 @@ end
 _L.fn_141 = function()
     local v_1 = false
     pcall(function()
-        if getgenv().RAILHUB_SAFE_MODE then
+        if _L._env().RAILHUB_SAFE_MODE then
             v_1 = true
         end
         if type(isfile) == "function" and isfile(_L.v_91 .. "/NO_AUTOSTART.txt") then
@@ -1972,7 +2018,7 @@ _L.fn_142 = function()
         _L.v_125 = true
         return "item", true
     end
-    local _YBA_IsPrestigeRunning_1 = getgenv()._YBA_IsPrestigeRunning
+    local _YBA_IsPrestigeRunning_1 = _L._env()._YBA_IsPrestigeRunning
     if type(_YBA_IsPrestigeRunning_1) == "function" and _YBA_IsPrestigeRunning_1() == true then
         _L.v_125 = true
         return "prestige", true
@@ -2496,7 +2542,7 @@ _L.tbl_146 = {
                 end
                 local v_1 = 9
                 pcall(function()
-                    v_1 = S.maxLimits and S.maxLimits["Lucky Arrow"] or 9
+                    v_1 = _L.v_279 and _L.v_279.maxLimits and _L.v_279.maxLimits["Lucky Arrow"] or 9
                 end)
                 local tostring_2 = tostring
                 tostring_2 = tostring_2(_L.fn_98())
@@ -2660,7 +2706,7 @@ _L.fn_147 = function()
     if _L.v_138 ~= r_1 then
         _L.v_138 = r_1
         local r_9, r_10, r_11 = ipairs(_L.tbl_134)
-        for k_12, v_13 in r_9 do
+        for k_12, v_13 in r_9, r_10, r_11 do
             local v_15 = _L.tbl_146[r_1][k_12]
             v_8 = v_15 and v_15[1] or ""
             v_13.cap.Text = v_8
@@ -2710,7 +2756,7 @@ _L.fn_147 = function()
     v_3 = ipairs
     v_4 = _L.tbl_134
     local r_20, r_21, r_22 = v_3(v_4)
-    for k_23, v_24 in r_20 do
+    for k_23, v_24 in r_20, r_21, r_22 do
         local v_25 = _L.tbl_146[r_1][k_23]
         if v_25 then
             local r_26, r_27 = pcall(v_25[2], _L.v_100)
@@ -2729,7 +2775,7 @@ _L.fn_147 = function()
     r_21 = false
     r_20(r_21)
 end
-getgenv()._YBA_FarmScreenSet = function(arg1)
+_L._env()._YBA_FarmScreenSet = function(arg1)
     _L.tbl_103.enabled = arg1 == true and not v_26
     pcall(_L.fn_147)
 end
@@ -2764,7 +2810,7 @@ _L.fn_148 = function()
     end
     return floor_3
 end
-getgenv()._YBA_ApplyFPSLimit = _L.fn_148
+_L._env()._YBA_ApplyFPSLimit = _L.fn_148
 if _L.v_65("FPSLimitOn", false) == true then
     pcall(_L.fn_148)
 end
@@ -2772,7 +2818,7 @@ _L.fn_148 = -10
 _L.v_149 = v_52 or "RAILhubYBA"
 _L.fn_150 = function()
     local r_1, r_2 = pcall(function()
-        if getgenv().RAILHUB_SAFE_MODE then
+        if _L._env().RAILHUB_SAFE_MODE then
             return false
         end
         if type(isfile) == "function" and isfile(_L.v_149 .. "/NO_AUTOSTART.txt") then
@@ -2792,7 +2838,7 @@ end
 _L.res_154 = game:GetService("Players")
 _L.v_155 = "YBA_LoadHoldPlatform"
 task_27.spawn(function()
-    if getgenv()._YBA_LoadHold == false or not _L.fn_150() then
+    if _L._env()._YBA_LoadHold == false or not _L.fn_150() then
         return
     end
     local v_1 = nil
@@ -2807,13 +2853,13 @@ task_27.spawn(function()
         end
         if v_2 then
             pcall(function()
-                S.disableNoclip("load")
+                if type(disableNoclip) == "function" then disableNoclip("load") elseif _L.v_279 and _L.v_279.disableNoclip then _L.v_279.disableNoclip("load") end
             end)
             v_2 = false
         end
     end
     while os.clock() - v_3 < _L.v_151 do
-        if getgenv()._YBA_LoadHold == false then
+        if _L._env()._YBA_LoadHold == false then
             break
         end
         if _L.v_152 < os.clock() - v_3 and _L.fn_153() then
@@ -2823,10 +2869,10 @@ task_27.spawn(function()
         local v_6 = LocalPlayer_5 and LocalPlayer_5.Character
         local v_8 = v_6 and v_6:FindFirstChild("HumanoidRootPart")
         local v_9 = v_6 and v_6:FindFirstChildOfClass("Humanoid")
-        if v_8 and v_9 and 0 < v_9.Health and getgenv()._YBA_directTP == true then
+        if v_8 and v_9 and 0 < v_9.Health and _L._env()._YBA_directTP == true then
             if not v_2 then
                 if pcall(function()
-                    S.enableNoclip("load")
+                    if type(enableNoclip) == "function" then enableNoclip("load") elseif _L.v_279 and _L.v_279.enableNoclip then _L.v_279.enableNoclip("load") end
                 end) then
                     v_2 = true
                 end
@@ -2913,7 +2959,7 @@ _L.fn_157 = function()
                 local ipairs_4 = ipairs
                 local r_5, r_6, r_7 = ipairs_4(v_3:GetDescendants())
                 local tbl_8 = {}
-                for k_9, v_10 in r_5 do
+                for k_9, v_10 in r_5, r_6, r_7 do
                     if v_10:IsA("TextLabel") and v_10.Visible and v_10.Text ~= "" then
                         tbl_8[#tbl_8 + 1] = v_10.Text
                     end
@@ -2938,7 +2984,7 @@ _L.fn_158 = function()
             local tostring_1 = tostring
             tostring_1 = tostring_1(readfile(v_1))
             local r_2, r_3, r_4 = tostring_1:gmatch("%d+")
-            for k_5 in r_2 do
+            for k_5 in r_2, r_3, r_4 do
                 local v_7 = tonumber(k_5)
                 if v_7 and v_2 - v_7 < 600 then
                     tbl_3[#tbl_3 + 1] = v_7
@@ -2967,14 +3013,14 @@ _L.v_160 = nil
 _L.fn_161 = function()
     local v_1 = tonumber(game.PlaceId) or 0
     if 0 < v_1 then
-        if getgenv then
-            getgenv()._YBA_RejoinPlaceId = v_1
+        if true then
+            _L._env()._YBA_RejoinPlaceId = v_1
         end
         return v_1
     end
-    return getgenv and tonumber(getgenv()._YBA_RejoinPlaceId) or _L.v_156
+    return tonumber(_L._env()._YBA_RejoinPlaceId) or _L.v_156
 end
-if getgenv then
+if true then
     pcall(_L.fn_161)
 end
 _L.fn_162 = function(arg1)
@@ -2991,14 +3037,14 @@ _L.fn_162 = function(arg1)
     local res_2 = game:GetService("TeleportService")
     local v_3 = _L.fn_161()
     pcall(function()
-        local v_1 = getgenv and getgenv()._YBA_setupAutoReload
+        local v_1 = _L._env()._YBA_setupAutoReload
         if v_1 then
             v_1(true)
         end
     end)
     task_27.spawn(function()
         pcall(function()
-            local v_1 = _L.v_75 or getgenv and getgenv().sendReconnectKickWebhook
+            local v_1 = _L.v_75 or _L._env().sendReconnectKickWebhook
             if v_1 then
                 local v_2 = v_1
                 v_2(tostring(arg1 or "Auto Rejoin on Error / Kick"))
@@ -3009,7 +3055,7 @@ _L.fn_162 = function(arg1)
     local v_5 = false
     task_27.spawn(function()
         pcall(function()
-            local v_1 = getgenv and getgenv()._YBA_PickFreeServer
+            local v_1 = _L._env()._YBA_PickFreeServer
             if v_1 then
                 v_4 = v_1()
             end
@@ -3091,7 +3137,7 @@ _L.fn_163 = function()
         _L.v_77 = false
     end
     _L.v_160 = nil
-    if not (getgenv and getgenv()._YBA_HasEverLoaded) then
+    if not (_L._env()._YBA_HasEverLoaded) then
         if yba_rejoinGaveUp then
             if tick() - (yba_rejoinGaveUpAt or 0) < 600 then
                 return
@@ -3141,12 +3187,12 @@ _L.v_78 = function(arg1)
     end
     local v_1 = false
     pcall(function()
-        local v_1 = getconnections or get_signal_cons
-        if v_1 then
-            local v_3 = v_1(arg1)
+        local getconns_1 = (type(getconnections) == "function" and getconnections) or (type(get_signal_cons) == "function" and get_signal_cons)
+        if getconns_1 then
+            local v_3 = getconns_1(arg1)
             if v_3 and type(v_3) == "table" and 0 < #v_3 then
                 local r_4, r_5, r_6 = ipairs(v_3)
-                for k_7, v_8 in r_4 do
+                for k_7, v_8 in r_4, r_5, r_6 do
                     if type(v_8) == "table" or type(v_8) == "userdata" then
                         if type(v_8.Fire) == "function" then
                             pcall(function()
@@ -3200,7 +3246,7 @@ yba_detectGuiClickMethods = function()
             local r_8, r_9 = pcall(v_7, v_1.MouseButton1Click)
             if r_8 and type(r_9) == "table" and 0 < #r_9 then
                 local r_10, r_11, r_12 = ipairs(r_9)
-                for k_13, v_14 in r_10 do
+                for k_13, v_14 in r_10, r_11, r_12 do
                     if type(v_14) == "table" or type(v_14) == "userdata" then
                         if type(v_14.Function) == "function" then
                             pcall(v_14.Function)
@@ -3227,7 +3273,7 @@ yba_detectGuiClickMethods = function()
         end
         v_1:Destroy()
     end)
-    getgenv()._YBA_ClickMethods = tbl_1
+    _L._env()._YBA_ClickMethods = tbl_1
     local v_2 = fn_51
     local v_3 = tostring(tbl_1.firesignal)
     v_2("GUI click methods: firesignal=" .. v_3 .. " getconnections=" .. tostring(tbl_1.getconnections) .. ((tbl_1.firesignal or tbl_1.getconnections) and "" or " -> using real mouse input fallback"))
@@ -3258,7 +3304,7 @@ _L.fn_166 = function(arg1, arg2)
         return nil
     end
     local r_1, r_2, r_3 = ipairs(arg1)
-    for k_4, v_5 in r_1 do
+    for k_4, v_5 in r_1, r_2, r_3 do
         if v_5 == arg2 then
             return k_4
         end
@@ -3486,7 +3532,7 @@ _L.v_167 = function(arg1)
                 v_8 = true
                 yba_nav_15 = ipairs
                 local r_16, r_17, r_18 = yba_nav_15(tbl_10[i_14])
-                for k_19, v_20 in r_16 do
+                for k_19, v_20 in r_16, r_17, r_18 do
                     if res_2.SelectedObject ~= arg1 then
                         pcall(function()
                             res_2.SelectedObject = arg1
@@ -3523,7 +3569,7 @@ _L.v_167 = function(arg1)
         v_11 = ipairs
         v_12 = tbl_5
         v_11, v_12, v_13 = v_11(v_12)
-        for k_22, v_23 in v_11 do
+        for k_22, v_23 in v_11, v_12, v_13 do
             pcall(function()
                 v_23:Disconnect()
             end)
@@ -3636,7 +3682,7 @@ _L.v_167 = function(arg1)
         if v_17 then
             local r_21, r_22, r_23 = ipairs({ -res_7.Y, 0 })
             local v_24 = nil
-            for k_25, v_26 in r_21 do
+            for k_25, v_26 in r_21, r_22, r_23 do
                 local r_27, r_28 = pcall(function()
                     return v_17:GetGuiObjectsAtPosition(v_12, v_13 + v_26)
                 end)
@@ -3650,7 +3696,7 @@ _L.v_167 = function(arg1)
                 r_21 = ipairs
                 r_22 = v_24
                 r_21, r_22, r_23 = r_21(r_22)
-                for k_29, v_30 in r_21 do
+                for k_29, v_30 in r_21, r_22, r_23 do
                     if v_30 == arg1 then
                         break
                     end
@@ -3662,7 +3708,7 @@ _L.v_167 = function(arg1)
         end
         local r_31, r_32, r_33 = ipairs(tbl_18)
         local tbl_34 = {}
-        for k_35, v_36 in r_31 do
+        for k_35, v_36 in r_31, r_32, r_33 do
             local tbl_37 = { obj = v_36 }
             local r_38, r_39 = pcall(function()
                 return v_36.Interactable
@@ -3687,7 +3733,7 @@ _L.v_167 = function(arg1)
         if r_31 then
             r_33 = ipairs
             local r_40, r_41, r_42 = r_33(r_31:GetChildren())
-            for k_43, v_44 in r_40 do
+            for k_43, v_44 in r_40, r_41, r_42 do
                 if v_44:IsA("Tool") and v_44.Enabled then
                     v_44.Enabled = false
                     r_32[#r_32 + 1] = v_44
@@ -3703,7 +3749,7 @@ _L.v_167 = function(arg1)
         local tbl_45 = {}
         v_20 = function(arg1)
             local r_1, r_2, r_3 = ipairs(tbl_45)
-            for k_4, v_5 in r_1 do
+            for k_4, v_5 in r_1, r_2, r_3 do
                 if v_5 == arg1 then
                     return
                 end
@@ -3729,7 +3775,7 @@ _L.v_167 = function(arg1)
             return arg1.GuiState
         end) then
             local r_49, r_50, r_51 = ipairs(tbl_45)
-            for k_52, v_53 in r_49 do
+            for k_52, v_53 in r_49, r_50, r_51 do
                 res_14:SendMouseMoveEvent(v_12, v_13 + v_53, game)
                 task_27.wait(0.05)
                 local r_54, r_55 = pcall(function()
@@ -3783,7 +3829,7 @@ _L.v_167 = function(arg1)
         res_14:SendMouseButtonEvent(v_62, v_63, 0, false, game, 1)
         task_27.wait(0.03)
         local r_64, r_65, r_66 = ipairs(tbl_34)
-        for k_67, v_68 in r_64 do
+        for k_67, v_68 in r_64, r_65, r_66 do
             if v_68.obj.Parent then
                 pcall(function()
                     v_68.obj[v_68.prop] = v_68.prev
@@ -3793,7 +3839,7 @@ _L.v_167 = function(arg1)
         r_64 = ipairs
         r_65 = r_32
         r_64, r_65, r_66 = r_64(r_65)
-        for k_69, v_70 in r_64 do
+        for k_69, v_70 in r_64, r_65, r_66 do
             if v_70.Parent then
                 v_70.Enabled = true
             end
@@ -3807,7 +3853,7 @@ _L.v_167 = function(arg1)
         r_65 = ipairs
         r_66 = tbl_18
         local r_71, r_72, r_73 = r_65(r_66)
-        for k_74, v_75 in r_71 do
+        for k_74, v_75 in r_71, r_72, r_73 do
             r_64[#r_64 + 1] = v_75.Name
         end
         r_71 = ""
@@ -3818,7 +3864,7 @@ _L.v_167 = function(arg1)
             else
                 local ipairs_1 = ipairs
                 local r_2, r_3, r_4 = ipairs_1(arg1:GetDescendants())
-                for k_5, v_6 in r_2 do
+                for k_5, v_6 in r_2, r_3, r_4 do
                     if (v_6:IsA("TextLabel") or v_6:IsA("TextButton")) and v_6.Text ~= "" then
                         r_71 = v_6.Text
                         break
@@ -3875,7 +3921,7 @@ _L.fn_168 = function(arg1, arg2)
             v_1 = v_3
         end
     end
-    local _YBA_ClickMethods_4 = getgenv()._YBA_ClickMethods
+    local _YBA_ClickMethods_4 = _L._env()._YBA_ClickMethods
     local v_6 = _YBA_ClickMethods_4 == nil or _YBA_ClickMethods_4.getconnections
     if (_YBA_ClickMethods_4 == nil or _YBA_ClickMethods_4.firesignal) and v_1:IsA("GuiButton") and type(firesignal) == "function" then
         pcall(function()
@@ -3893,7 +3939,7 @@ _L.fn_168 = function(arg1, arg2)
         if v_7 then
             pcall(function()
                 local r_1, r_2, r_3 = ipairs({ "MouseButton1Click", "Activated" })
-                for k_4, v_5 in r_1 do
+                for k_4, v_5 in r_1, r_2, r_3 do
                     local r_6, r_7 = pcall(function()
                         return v_1[v_5]
                     end)
@@ -3901,7 +3947,7 @@ _L.fn_168 = function(arg1, arg2)
                         local v_9 = v_7(r_7)
                         if v_9 and type(v_9) == "table" and 0 < #v_9 then
                             local r_10, r_11, r_12 = ipairs(v_9)
-                            for k_13, v_14 in r_10 do
+                            for k_13, v_14 in r_10, r_11, r_12 do
                                 if type(v_14) == "table" or type(v_14) == "userdata" then
                                     if type(v_14.Function) == "function" then
                                         pcall(v_14.Function)
@@ -4011,7 +4057,7 @@ _L.fn_170 = function(arg1)
                 end
                 local ipairs_11 = ipairs
                 local r_12, r_13, r_14 = ipairs_11(v_6:GetDescendants())
-                for k_15, v_16 in r_12 do
+                for k_15, v_16 in r_12, r_13, r_14 do
                     if v_16:IsA("GuiButton") or v_16:IsA("TextButton") or v_16:IsA("ImageButton") then
                         local res_17 = v_16.Name:lower()
                         if res_17:find("play") or res_17:find("main") then
@@ -4028,7 +4074,7 @@ _L.fn_170 = function(arg1)
                 end
                 local ipairs_21 = ipairs
                 local r_22, r_23, r_24 = ipairs_21(v_18:GetDescendants())
-                for k_25, v_26 in r_22 do
+                for k_25, v_26 in r_22, r_23, r_24 do
                     if (v_26:IsA("GuiButton") or v_26:IsA("TextButton") or v_26:IsA("ImageButton")) and (v_26.Visible or _L.fn_169(v_26)) then
                         local res_27 = v_26.Name:lower()
                         local v_28 = v_26:IsA("TextButton") and v_26.Text:lower() or ""
@@ -4040,7 +4086,7 @@ _L.fn_170 = function(arg1)
             end
             local ipairs_29 = ipairs
             local r_30, r_31, r_32 = ipairs_29(v_4:GetDescendants())
-            for k_33, v_34 in r_30 do
+            for k_33, v_34 in r_30, r_31, r_32 do
                 v_7 = v_34:IsA("GuiButton")
                 if (v_7 or v_7 or v_7) and (v_7 or v_7) then
                     v_7 = v_34.Name
@@ -4065,7 +4111,7 @@ _L.fn_170 = function(arg1)
         end
         local ipairs_42 = ipairs
         local r_43, r_44, r_45 = ipairs_42(v_39:GetDescendants())
-        for k_46, v_47 in r_43 do
+        for k_46, v_47 in r_43, r_44, r_45 do
             if (v_47:IsA("GuiButton") or v_47:IsA("TextButton") or v_47:IsA("ImageButton")) and _L.fn_169(v_47) then
                 local res_48 = v_47.Name:lower()
                 if res_48:find("play") or res_48:find("quick") then
@@ -4162,7 +4208,7 @@ _L.fn_173 = function()
         end
         local ipairs_4 = ipairs
         local r_5, r_6, r_7 = ipairs_4(res_2:GetChildren())
-        for k_8, v_9 in r_5 do
+        for k_8, v_9 in r_5, r_6, r_7 do
             local v_10 = false
             pcall(function()
                 if v_9:HasTag(".") or v_9.Name:match("^%b{}$") then
@@ -4197,7 +4243,7 @@ _L.fn_173 = function()
         if r_5 then
             r_6 = ipairs
             local r_12, r_13, r_14 = r_6(r_5:GetChildren())
-            for k_15, v_16 in r_12 do
+            for k_15, v_16 in r_12, r_13, r_14 do
                 local v_17 = false
                 pcall(function()
                     if v_16:HasTag(".") or v_16.Name:match("^%b{}$") then
@@ -4216,12 +4262,12 @@ end
 _L.fn_174 = function(arg1)
     local v_1 = false
     pcall(function()
-        local v_1 = _L.v_73 and _L.v_73() or v_36 or game:GetService("Players").LocalPlayer
-        if not v_1 then
+        local lp_1 = _L.v_73 and _L.v_73() or v_36 or game:GetService("Players").LocalPlayer
+        if not lp_1 then
             return
         end
         local res_2 = workspace:FindFirstChild("Living")
-        local v_3 = v_1.Character or res_2 and res_2:FindFirstChild(v_1.Name) or workspace:FindFirstChild(v_1.Name)
+        local v_3 = lp_1.Character or res_2 and res_2:FindFirstChild(lp_1.Name) or workspace:FindFirstChild(lp_1.Name)
         if v_3 then
             local v_5 = v_3:FindFirstChild("RemoteEvent") or v_3:FindFirstChildWhichIsA("RemoteEvent")
             if v_5 and v_5:IsA("RemoteEvent") then
@@ -4240,7 +4286,7 @@ _L.fn_176 = function(arg1)
     if not arg1 or not arg1:IsA("GuiButton") then
         return false
     end
-    local _YBA_ClickMethods_1 = getgenv()._YBA_ClickMethods
+    local _YBA_ClickMethods_1 = _L._env()._YBA_ClickMethods
     if type(firesignal) == "function" and (_YBA_ClickMethods_1 == nil or _YBA_ClickMethods_1.firesignal) then
         if pcall(firesignal, arg1.MouseButton1Click) then
             return true
@@ -4259,8 +4305,8 @@ _L.v_177 = function()
     _L.v_175 = true
     local r_1, r_2 = pcall(function()
         if _L.fn_171 and _L.fn_171() then
-            if getgenv then
-                getgenv()._YBA_HasEverLoaded = true
+            if true then
+                _L._env()._YBA_HasEverLoaded = true
             end
             return true
         end
@@ -4283,8 +4329,8 @@ _L.v_177 = function()
                 return false
             end
             if _L.fn_171 and _L.fn_171() then
-                if getgenv then
-                    getgenv()._YBA_HasEverLoaded = true
+                if true then
+                    _L._env()._YBA_HasEverLoaded = true
                 end
                 fn_51("AutoPlay: real HUD and character confirmed")
                 return true
@@ -4316,7 +4362,7 @@ _L.v_177 = function()
                         v_19:FireServer("PressedPlay")
                     end)
                     local r_23, r_24, r_25 = ipairs({ "LoadingScreen1", "LoadingScreen" })
-                    for k_26, v_27 in r_23 do
+                    for k_26, v_27 in r_23, r_24, r_25 do
                         local res_28 = v_13:FindFirstChild(v_27)
                         if res_28 then
                             pcall(function()
@@ -4439,21 +4485,21 @@ task_27.spawn(function()
         if _L.fn_171 and _L.fn_171() then
             return
         end
-        if getgenv and getgenv()._YBA_HasEverLoaded then
+        if _L._env()._YBA_HasEverLoaded then
             return
         end
         if (not v_57 or v_57.AutoPlay ~= false) and (not tbl_61 or tbl_61.AutoPlay ~= false) and true or not ((not v_57 or v_57.AutoPlay ~= false) and (not tbl_61 or tbl_61.AutoPlay ~= false)) and (game:IsLoaded() and v_1 <= tick() - v_2 and _L.v_76 and not _L.v_77 or not game:IsLoaded() and true) then
             _L.v_77 = true
             fn_51("Boot watchdog: stuck on loading for " .. v_1 .. "s (window minimized?) - rejoining")
             pcall(function()
-                local v_1 = getgenv and getgenv()._YBA_setupAutoReload
+                local v_1 = _L._env()._YBA_setupAutoReload
                 if v_1 then
                     v_1(true)
                 end
             end)
             task_27.spawn(function()
                 pcall(function()
-                    local v_1 = _L.v_75 or getgenv and getgenv().sendReconnectKickWebhook
+                    local v_1 = _L.v_75 or _L._env().sendReconnectKickWebhook
                     if v_1 then
                         v_1("Stuck on loading screen - auto rejoin")
                     end
@@ -4483,7 +4529,7 @@ _L.fn_178 = function()
         local ipairs_6 = ipairs
         local r_7, r_8, r_9 = ipairs_6(v_3:GetDescendants())
         local v_10 = false
-        for k_11, v_12 in r_7 do
+        for k_11, v_12 in r_7, r_8, r_9 do
             if v_12:IsA("BasePart") and v_12.Anchored then
                 v_12.Anchored = false
                 v_10 = true
@@ -4506,14 +4552,12 @@ _L.fn_178 = function()
         end
         r_7 = _L.fn_172
         r_7()
-        r_7 = _L.v_74
-        r_7 = r_7 and r_7 or v_1 and v_1:FindFirstChild("PlayerGui")
+        r_7 = _L.v_74 and _L.v_74() or v_1 and v_1:FindFirstChild("PlayerGui")
         if r_7 then
             r_8 = r_7:FindFirstChild("HUD")
-            if r_8 and r_9 and not r_9 then
+            if r_8 and not r_8.Enabled then
                 r_8.Enabled = true
-                r_9 = fn_51
-                r_9("AutoPlay: Restored game HUD.Enabled = true")
+                fn_51("AutoPlay: Restored game HUD.Enabled = true")
             end
         end
         r_8 = _L.fn_173
@@ -4523,8 +4567,8 @@ end
 task_27.spawn(function()
     while true do
         if _L.fn_171 and _L.fn_171() then
-            if getgenv then
-                getgenv()._YBA_HasEverLoaded = true
+            if true then
+                _L._env()._YBA_HasEverLoaded = true
             end
             fn_51("FIRST SPAWN (strict main game) reached")
             _L.fn_178()
@@ -4545,10 +4589,10 @@ _L.v_179 = function(arg1, arg2, arg3)
     if _L.fn_171 and _L.fn_171() then
         return true
     end
-    if getgenv()[arg1] then
+    if _L._env()[arg1] then
         return false
     end
-    getgenv()[arg1] = true
+    _L._env()[arg1] = true
     if arg2 then
         warn("[" .. arg2 .. "] Character / game loading, waiting before starting...")
     end
@@ -4560,7 +4604,7 @@ _L.v_179 = function(arg1, arg2, arg3)
                 break
             end
         end
-        getgenv()[arg1] = false
+        _L._env()[arg1] = false
         if _L.fn_171 and _L.fn_171() then
             arg3()
         elseif arg2 then
@@ -4572,35 +4616,29 @@ end
 _L.v_180 = nil
 _L.v_180 = function(arg1)
     pcall(function()
-        if not getgenv then
-            return
-        end
-        getgenv()._YBA_ScriptTalkingToNPC = arg1 and true or false
+        local _e = _L._env()
+        _e._YBA_ScriptTalkingToNPC = arg1 and true or false
         if arg1 then
-            local v_1 = getgenv()
-            v_1._YBA_ScriptTalkTick = tick()
+            _e._YBA_ScriptTalkTick = tick()
         end
     end)
 end
 _L.v_181 = nil
 _L.v_181 = function()
-    if getgenv and getgenv()._YBA_ScriptTalkingToNPC then
-        local v_1 = getgenv()
-        v_1._YBA_ScriptTalkTick = tick()
+    local _e = _L._env()
+    if _e._YBA_ScriptTalkingToNPC then
+        _e._YBA_ScriptTalkTick = tick()
     end
 end
 _L.v_182 = nil
 _L.v_182 = function()
-    if not getgenv then
+    local _e = _L._env()
+    if not _e._YBA_ScriptTalkingToNPC then
         return false
     end
-    if not getgenv()._YBA_ScriptTalkingToNPC then
-        return false
-    end
-    local tonumber_1 = tonumber
-    tonumber_1 = tonumber_1(getgenv()._YBA_ScriptTalkTick)
-    if tonumber_1 and true or not tonumber_1 and 20 < tick() - tonumber_1 then
-        getgenv()._YBA_ScriptTalkingToNPC = false
+    local tonumber_1 = tonumber(_e._YBA_ScriptTalkTick)
+    if not tonumber_1 or 20 < tick() - tonumber_1 then
+        _e._YBA_ScriptTalkingToNPC = false
         return false
     end
     return true
@@ -4617,7 +4655,7 @@ task_27.spawn(function()
             local _df = v_6 and (v_6:FindFirstChild("Frame") or v_6:FindFirstChildWhichIsA("Frame"))
             v_9 = v_6 and _df and _df.Visible == true and v_6.Enabled ~= false
             if v_9 and not v_1 and not _L.v_182() then
-                local v_10 = getgenv()
+                local v_10 = _L._env()
                 v_10._YBA_UserDialogueUntil = tick() + 30
             end
             v_1 = v_9
@@ -4627,14 +4665,9 @@ end)
 _L.v_183 = nil
 _L.v_184 = nil
 _L.fn_185 = function()
-    if not getgenv then
-        return false
-    end
     local v_1 = tick()
-    local tonumber_2 = tonumber
-    tonumber_2 = tonumber_2(getgenv()._YBA_UserDialogueUntil)
-    v_1 = tonumber_2 and v_1 < tonumber_2 or not tonumber_2 and v_1 < tonumber_2
-    return v_1
+    local tonumber_2 = tonumber(_L._env()._YBA_UserDialogueUntil)
+    return tonumber_2 ~= nil and v_1 < tonumber_2
 end
 _L.v_186 = nil
 _L.v_186 = function(arg1)
@@ -4645,7 +4678,7 @@ _L.v_186 = function(arg1)
         return
     end
     _L.v_181()
-    if _L.v_184 or SF and SF.isEatingRoka or getgenv()._YBA_IsEatingRoka or getgenv()._YBA_IsUsingItem then
+    if _L.v_184 or _L.tbl_673 and _L.tbl_673.isEatingRoka or _L._env()._YBA_IsEatingRoka or _L._env()._YBA_IsUsingItem then
         return
     end
     pcall(function()
@@ -4663,22 +4696,22 @@ _L.fn_187 = function()
     if not _L.fn_171 or not _L.fn_171() then
         return false
     end
-    if isAutoFarming == true then
+    if normalFarmOn == true then
         return true
     end
-    if SF and SF.standFarmRunning == true then
+    if _L.tbl_673 and (_L.tbl_673.standFarmRunning == true or _L.tbl_673.ribFarmRunning == true or _L.tbl_673.shinyFarmRunning == true) then
         return true
     end
     if tbl_61 and (tbl_61.ItemFarmEnabled == true or tbl_61.StandFarmEnabled == true) then
         return true
     end
-    if AutoPrestige == true or autoStoryLine == true then
+    if _L.v_448 == true or autoPrestigeRunning == true then
         return true
     end
-    if _L.v_183 == true or getgenv and getgenv()._YBA_SellingBusy == true then
+    if _L.v_183 == true or _L._env()._YBA_SellingBusy == true then
         return true
     end
-    if _L.v_184 == true or getgenv and getgenv()._YBA_IsEatingRoka == true then
+    if _L.v_184 == true or _L._env()._YBA_IsEatingRoka == true then
         return true
     end
     return false
@@ -4690,7 +4723,7 @@ task_27.spawn(function()
             if not _L.fn_187() then
                 return
             end
-            if _L.v_183 or getgenv and getgenv()._YBA_SellingBusy then
+            if _L.v_183 or _L._env()._YBA_SellingBusy then
                 return
             end
             if not _L.v_182() then
@@ -4700,7 +4733,7 @@ task_27.spawn(function()
                 return
             end
             _L.v_181()
-            if _L.v_184 or SF and SF.isEatingRoka or getgenv()._YBA_IsEatingRoka or getgenv()._YBA_IsUsingItem then
+            if _L.v_184 or _L.tbl_673 and _L.tbl_673.isEatingRoka or _L._env()._YBA_IsEatingRoka or _L._env()._YBA_IsUsingItem then
                 return
             end
             local v_1 = v_36 and (v_36:FindFirstChild("PlayerGui") or pcall(function()
@@ -4710,7 +4743,7 @@ task_27.spawn(function()
                 return
             end
             local r_2, r_3, r_4 = ipairs({ "DialogueGui", "Dialogue", "NPCDialogue" })
-            for k_5, v_6 in r_2 do
+            for k_5, v_6 in r_2, r_3, r_4 do
                 local res_8 = v_1:FindFirstChild(v_6)
                 if res_8 and (res_8.Enabled or res_8:FindFirstChild("Frame") and res_8.Frame.Visible) then
                     local v_10 = res_8:FindFirstChild("Frame") or res_8
@@ -4720,7 +4753,7 @@ task_27.spawn(function()
                         if res_12 and res_12.Visible then
                             local ipairs_14 = ipairs
                             local r_15, r_16, r_17 = ipairs_14(res_12:GetChildren())
-                            for k_18, v_19 in r_15 do
+                            for k_18, v_19 in r_15, r_16, r_17 do
                                 if v_19:IsA("GuiObject") and v_19.Visible and v_19.Name ~= "UIListLayout" and v_19.Name ~= "UIPadding" and v_19.Name ~= "UIGridLayout" then
                                     v_13 = true
                                     break
@@ -4748,9 +4781,9 @@ _L.v_188 = function(arg1)
             return
         end
         local r_3, r_4, r_5 = ipairs({ "DialogueGui", "Dialogue", "NPCDialogue" })
-        for k_6, v_7 in r_3 do
+        for k_6, v_7 in r_3, r_4, r_5 do
             local res_10 = v_2:FindFirstChild(v_7)
-            if res_10 and (res_10.Enabled or res_10:FindFirstChild("Frame") and res_10.Frame.Visible) and tick() - v_11 < 1.2 and res_10 then
+            if res_10 and (res_10.Enabled or res_10:FindFirstChild("Frame") and res_10.Frame.Visible) then
                 if not res_10.Parent then
                 else
                     _L.v_181()
@@ -4767,7 +4800,7 @@ _L.v_188 = function(arg1)
                                 local ipairs_18 = ipairs
                                 local r_19, r_20, r_21 = ipairs_18(res_17:GetChildren())
                                 local v_22 = nil
-                                for k_23, v_24 in r_19 do
+                                for k_23, v_24 in r_19, r_20, r_21 do
                                     local v_26 = v_24:IsA("GuiButton") and v_24 or v_24:FindFirstChildWhichIsA("GuiButton", true)
                                     if v_26 and v_26.Visible then
                                         local v_27 = ""
@@ -4775,7 +4808,7 @@ _L.v_188 = function(arg1)
                                             v_27 = (v_26:IsA("TextButton") and v_26.Text or ""):lower()
                                             local ipairs_1 = ipairs
                                             local r_2, r_3, r_4 = ipairs_1(v_24:GetDescendants())
-                                            for k_5, v_6 in r_2 do
+                                            for k_5, v_6 in r_2, r_3, r_4 do
                                                 if (v_6:IsA("TextLabel") or v_6:IsA("TextButton")) and v_6.Text and v_6.Text ~= "" then
                                                     local v_7 = v_27
                                                     v_7 = v_7 .. " " .. v_6.Text:lower()
@@ -4821,7 +4854,7 @@ _L.v_190 = function(arg1)
             local pairs_1 = pairs
             local getconnections_2 = getconnections
             local r_3, r_4, r_5 = pairs_1(getconnections_2(game:GetService("Players").LocalPlayer.Idled))
-            for k_6, v_7 in r_3 do
+            for k_6, v_7 in r_3, r_4, r_5 do
                 if arg1 then
                     v_7:Disable()
                 else
@@ -4883,8 +4916,8 @@ end
 _L.v_184 = false
 _L.v_183 = false
 _L.v_193 = _L.v_192
-getgenv()._YBA_SellingBusy = false
-getgenv()._YBA_IsEatingRoka = false
+_L._env()._YBA_SellingBusy = false
+_L._env()._YBA_IsEatingRoka = false
 _L.fn_194 = function(arg1)
     if arg1 then
         return _L.fn_168(arg1)
@@ -4913,8 +4946,15 @@ _L.fn_197 = function(arg1, arg2)
         arg2 = v_36
     end
     local v_3 = false
-    if type(fireproximityprompt) == "function" and v_1 or type(fireproximityprompt) ~= "function" and v_2 then
-        return
+    if _L.v_279 and _L.v_279.fireFPPOnly then
+        if _L.v_279.fireFPPOnly(arg1) then
+            return
+        end
+    elseif type(fireproximityprompt) == "function" then
+        v_3 = pcall(fireproximityprompt, arg1, 0, true)
+        if v_3 then
+            return
+        end
     end
     pcall(function()
         if type(firesignal) == "function" then
@@ -5049,10 +5089,10 @@ _L.fn_203 = function()
         end)
         _L.fn_173()
         _L.fn_172()
-        if v_4 and not getgenv()._YBA_PlayerGuiBlockerHook then
-            getgenv()._YBA_PlayerGuiBlockerHook = true
+        if v_4 and not _L._env()._YBA_PlayerGuiBlockerHook then
+            _L._env()._YBA_PlayerGuiBlockerHook = true
             v_4.ChildAdded:Connect(function(arg1)
-                if (arg1.Name == "LoadingScreen" or arg1.Name == "LoadingScreen1") and (getgenv()._YBA_HasEverLoaded or _L.fn_171 and _L.fn_171()) then
+                if (arg1.Name == "LoadingScreen" or arg1.Name == "LoadingScreen1") and (_L._env()._YBA_HasEverLoaded or _L.fn_171 and _L.fn_171()) then
                     task_27.wait()
                     pcall(function()
                         arg1.Enabled = false
@@ -5065,10 +5105,10 @@ _L.fn_203 = function()
                 end
             end)
         end
-        if not getgenv()._YBA_WorkspaceBlockerHook then
-            getgenv()._YBA_WorkspaceBlockerHook = true
+        if not _L._env()._YBA_WorkspaceBlockerHook then
+            _L._env()._YBA_WorkspaceBlockerHook = true
             workspace.ChildAdded:Connect(function(arg1)
-                if arg1.Name == "LoadingScreen" and (getgenv()._YBA_HasEverLoaded or _L.fn_171 and _L.fn_171()) then
+                if arg1.Name == "LoadingScreen" and (_L._env()._YBA_HasEverLoaded or _L.fn_171 and _L.fn_171()) then
                     task_27.wait()
                     pcall(function()
                         arg1:Destroy()
@@ -5077,13 +5117,13 @@ _L.fn_203 = function()
                 end
             end)
         end
-        if not getgenv()._YBA_CameraGuardHook then
-            getgenv()._YBA_CameraGuardHook = true
+        if not _L._env()._YBA_CameraGuardHook then
+            _L._env()._YBA_CameraGuardHook = true
             task_27.spawn(function()
                 local CurrentCamera_1 = workspace.CurrentCamera
                 if CurrentCamera_1 then
                     CurrentCamera_1:GetPropertyChangedSignal("CameraType"):Connect(function()
-                        if (getgenv()._YBA_HasEverLoaded or _L.fn_171 and _L.fn_171()) and CurrentCamera_1.CameraType == Enum.CameraType.Scriptable then
+                        if (_L._env()._YBA_HasEverLoaded or _L.fn_171 and _L.fn_171()) and CurrentCamera_1.CameraType == Enum.CameraType.Scriptable then
                             task_27.wait()
                             _L.fn_172()
                         end
@@ -5135,19 +5175,19 @@ _L.v_212 = nil
 _L.v_213 = nil
 _L.v_214 = nil
 _L.v_215 = tick()
-if getgenv then
-    getgenv()._YBA_LastTeleportTick = _L.v_215
+if true then
+    _L._env()._YBA_LastTeleportTick = _L.v_215
 end
 recordTeleport = function()
     local v_1 = tick()
     _L.v_215 = v_1
-    if getgenv then
-        getgenv()._YBA_LastTeleportTick = v_1
+    if true then
+        _L._env()._YBA_LastTeleportTick = v_1
     end
 end
 waitForTeleportCooldown = function(arg1)
     arg1 = tonumber(arg1) or 0.7
-    local v_1 = getgenv and getgenv()._YBA_LastTeleportTick or _L.v_215 or 0
+    local v_1 = _L._env()._YBA_LastTeleportTick or _L.v_215 or 0
     local v_2 = tick() - v_1
     if v_2 < arg1 then
         task_27.wait(arg1 - v_2)
@@ -5236,9 +5276,9 @@ pcall(function()
         end
         res_1.Died:Connect(function()
             local v_1 = -1
-            local v_2 = getgenv and getgenv()._YBA_LastSellItem or "?"
+            local v_2 = _L._env()._YBA_LastSellItem or "?"
             pcall(function()
-                local v_1 = getgenv and getgenv()._YBA_LastSellTick or 0
+                local v_1 = _L._env()._YBA_LastSellTick or 0
                 v_1 = tick() - (v_1 or 0)
             end)
             local v_3 = "?"
@@ -5247,15 +5287,15 @@ pcall(function()
             end)
             local v_4 = -1
             pcall(function()
-                v_4 = tick() - (getgenv and getgenv()._YBA_LastArrowTick or -1000000000)
+                v_4 = tick() - (_L._env()._YBA_LastArrowTick or -1000000000)
             end)
             local warn_5 = warn
             local format_6 = string.format
             local v_7 = v_4
             local tostring_8 = tostring
             tostring_8 = tostring_8(arg1:GetAttribute("WorthinessLearned"))
-            local v_9 = tostring(_L.v_183 or getgenv and getgenv()._YBA_SellingBusy)
-            local v_10 = tostring(_L.v_184 or getgenv and getgenv()._YBA_IsEatingRoka)
+            local v_9 = tostring(_L.v_183 or _L._env()._YBA_SellingBusy)
+            local v_10 = tostring(_L.v_184 or _L._env()._YBA_IsEatingRoka)
             local v_11 = tostring(v_2)
             local v_12 = tonumber(v_1) or -1
             local v_13 = tostring(v_3)
@@ -5285,14 +5325,14 @@ end)
 _L.v_217 = 0
 _L.v_218 = 0
 _L.v_207 = function()
-    if _L.v_184 or SF and SF.isEatingRoka or getgenv()._YBA_IsEatingRoka or getgenv()._YBA_IsUsingItem then
+    if _L.v_184 or _L.tbl_673 and _L.tbl_673.isEatingRoka or _L._env()._YBA_IsEatingRoka or _L._env()._YBA_IsUsingItem then
         return true
     end
-    if _L.v_183 or getgenv()._YBA_SellingBusy then
-        local v_1 = getgenv()._YBA_LastSellTick or 0
+    if _L.v_183 or _L._env()._YBA_SellingBusy then
+        local v_1 = _L._env()._YBA_LastSellTick or 0
         if 6 < tick() - v_1 then
             _L.v_183 = false
-            getgenv()._YBA_SellingBusy = false
+            _L._env()._YBA_SellingBusy = false
         else
             return true
         end
@@ -5397,7 +5437,7 @@ enforceNpcAttackBodyPosition = function(arg1, arg2)
         _L.v_219 = v_2
         local v_4 = arg2.Position - arg1.Position
         local Magnitude_5 = v_4.Magnitude
-        if getgenv()._YBA_directTP == true or Magnitude_5 <= _L.v_220 then
+        if _L._env()._YBA_directTP == true or Magnitude_5 <= _L.v_220 then
             arg1.CFrame = arg2
         else
             local min_6 = math.min
@@ -5415,7 +5455,7 @@ npcApproachBody = function(arg1, arg2, arg3)
         return false
     end
     local Magnitude_1 = (arg1.Position - arg2.Position).Magnitude
-    if getgenv()._YBA_directTP == true or Magnitude_1 <= _L.v_220 or type(tweenMoveTo) ~= "function" then
+    if _L._env()._YBA_directTP == true or Magnitude_1 <= _L.v_220 or type(tweenMoveTo) ~= "function" then
         enforceNpcAttackBodyPosition(arg1, arg2)
         return true
     end
@@ -5423,13 +5463,13 @@ npcApproachBody = function(arg1, arg2, arg3)
     enforceNpcAttackBodyPosition(arg1, arg2)
     return v_2
 end
-if getgenv().RAILhub_YBA_Loaded and (getgenv().RAILhubWindow or _G.RAILhubWindow) then
+if _L._env().RAILhub_YBA_Loaded and (_L._env().RAILhubWindow or _G.RAILhubWindow) then
     local v_222 = _L.v_74 and _L.v_74() or v_38
     local v_224 = v_222 and v_222:FindFirstChild("HUD")
     if v_224 and v_224:IsA("ScreenGui") and v_224.Enabled then
-        local v_225 = getgenv()._lastRunningWarn or 0
+        local v_225 = _L._env()._lastRunningWarn or 0
         if 5 < tick() - v_225 then
-            local v_226 = getgenv()
+            local v_226 = _L._env()
             v_226._lastRunningWarn = tick()
             v_226 = warn
             v_226("[RAILhub] Script already running.")
@@ -5437,13 +5477,13 @@ if getgenv().RAILhub_YBA_Loaded and (getgenv().RAILhubWindow or _G.RAILhubWindow
         return
     end
 end
-getgenv().RAILhub_YBA_Loaded = true
+_L._env().RAILhub_YBA_Loaded = true
 _L.v_209 = false
 pcall(function()
     if type(isfile) == "function" and isfile(v_52 .. "/NO_AUTOSTART.txt") then
         _L.v_209 = true
     end
-    if getgenv and getgenv().RAILHUB_SAFE_MODE then
+    if _L._env().RAILHUB_SAFE_MODE then
         _L.v_209 = true
     end
 end)
@@ -5456,7 +5496,7 @@ pcall(function()
     if type(isfile) == "function" and isfile(v_52 .. "/NO_UI.txt") then
         _L.v_227 = true
     end
-    if getgenv and getgenv().RAILHUB_HEADLESS then
+    if _L._env().RAILHUB_HEADLESS then
         _L.v_227 = true
     end
 end)
@@ -5467,14 +5507,21 @@ if _L.v_227 then
 end
 _L.v_228 = 0
 _L.fn_229 = function()
-    return syn and syn.queue_on_teleport or fluxus and fluxus.queue_on_teleport or krnl and krnl.queue_on_teleport or delta and delta.queue_on_teleport or queue_on_teleport or getgenv and getgenv().queue_on_teleport or identifyexecutor and getgenv and getgenv().queue_on_teleport
+    local env = _L._env()
+    return (type(syn) == "table" and type(syn.queue_on_teleport) == "function" and syn.queue_on_teleport)
+        or (type(fluxus) == "table" and type(fluxus.queue_on_teleport) == "function" and fluxus.queue_on_teleport)
+        or (type(krnl) == "table" and type(krnl.queue_on_teleport) == "function" and krnl.queue_on_teleport)
+        or (type(delta) == "table" and type(delta.queue_on_teleport) == "function" and delta.queue_on_teleport)
+        or (type(queue_on_teleport) == "function" and queue_on_teleport)
+        or (type(env.queue_on_teleport) == "function" and env.queue_on_teleport)
+        or nil
 end
 _L.v_210 = function(arg1)
     local v_1 = _L.v_65("AE", true)
     tbl_61.AutoExecute = v_1
     if not v_1 then
-        if getgenv then
-            getgenv().RAILHUB_AUTOEXEC = nil
+        if true then
+            _L._env().RAILHUB_AUTOEXEC = nil
         end
         return
     end
@@ -5484,8 +5531,8 @@ _L.v_210 = function(arg1)
     end
     _L.v_228 = v_2
     local res_3 = ("pcall(function()\n    local urls = {\n        \"https://raw.githubusercontent.com/AZX0OZ/keyrh/refs/heads/main/RAILhub\",\n        \"https://cdn.jsdelivr.net/gh/AZX0OZ/keyrh@main/RAILhub\",\n        \"https://fastgit.han17.fun/AZX0OZ/keyrh/raw/main/RAILhub\",\n        \"https://5.180.147.216.nip.io/loader\",\n        \"https://157.22.193.72.nip.io/loader\"\n    }\n    for _, u in ipairs(urls) do\n        local ok, res = pcall(function() return game:HttpGet(u) end)\n        if ok and type(res) == \"string\" and #res > 500 and not res:find(\"429: Too Many Requests\") and not res:find(\"<html\") then\n            local fn = loadstring(res)\n            if fn then fn(); return end\n        end\n    end\nend)\n"):gsub("\r\n", " "):gsub("\n", " "):gsub("%s+", " ")
-    if getgenv then
-        getgenv().RAILHUB_AUTOEXEC = res_3
+    if true then
+        _L._env().RAILHUB_AUTOEXEC = res_3
     end
     local v_4 = _L.fn_229()
     if v_4 and res_3 then
@@ -5496,18 +5543,18 @@ _L.v_210 = function(arg1)
         warn("[YBA] AutoReload: queue_on_teleport not available on this executor")
     end
     pcall(function()
-        if writefile and type(writefile) == "function" then
+        if type(writefile) == "function" then
             local v_1 = "loadstring(game:HttpGet(\"https://raw.githubusercontent.com/AZX0OZ/keyrh/refs/heads/main/RAILhub\"))()"
-            if makefolder and not isfolder("autoexec") then
+            if type(makefolder) == "function" and (type(isfolder) ~= "function" or not isfolder("autoexec")) then
                 pcall(makefolder, "autoexec")
             end
-            if isfolder and isfolder("autoexec") then
+            if type(isfolder) ~= "function" or isfolder("autoexec") then
                 writefile("autoexec/railhub.lua", v_1)
             end
         end
     end)
 end
-getgenv()._YBA_setupAutoReload = _L.v_210
+_L._env()._YBA_setupAutoReload = _L.v_210
 pcall(function()
     local v_2 = _L.v_73 and _L.v_73() or v_36 or game:GetService("Players").LocalPlayer
     if v_2 and v_2.OnTeleport then
@@ -5563,7 +5610,7 @@ applySavedConfig = function()
         tbl_61.AntiAfk = v_1.AA
     end
     if v_1.APWH ~= nil and type(v_1.APWH) == "string" and v_1.APWH ~= "" then
-        getgenv().webhook = v_1.APWH
+        _L._env().webhook = v_1.APWH
     end
     if tbl_61.RemoveMap then
         pcall(_L.v_71)
@@ -5579,7 +5626,7 @@ applySavedConfig = function()
 end
 applySavedConfig()
 _L.v_210()
-_L.v_230 = getgenv and getgenv() or _G
+_L.v_230 = _L._env()
 _L.v_230._YBA_MacLibSrc = nil
 _L.v_230._YBA_MacLibBusy = true
 task_27.spawn(function()
@@ -5588,10 +5635,8 @@ task_27.spawn(function()
         "https://raw.githubusercontent.com/AZX0OZ/maclib/refs/heads/main/maclib",
         "https://fastgit.han17.fun/AZX0OZ/maclib/raw/main/maclib"
     })
-    for k_4, v_5 in r_1 do
-        local r_6, r_7 = pcall(function()
-            return game:HttpGet(v_5)
-        end)
+    for k_4, v_5 in r_1, r_2, r_3 do
+        local r_6, r_7 = pcall(_L._httpGet, v_5)
         if r_6 and type(r_7) == "string" and 1000 < #r_7 and not r_7:find("429: Too Many Requests") and not r_7:find("<html") then
             _L.v_230._YBA_MacLibSrc = r_7
             break
@@ -5613,17 +5658,15 @@ if not _L.fn_171 or not _L.fn_171() then
 end
 fn_51("In main game! Proceeding with MacLib & UI init...")
 _L.v_211 = nil
-_L.v_232 = getgenv and getgenv() or _G
+_L.v_232 = _L._env()
 _L.fn_233 = function()
     local r_1, r_2, r_3 = ipairs({
         "https://cdn.jsdelivr.net/gh/AZX0OZ/maclib@main/maclib",
         "https://raw.githubusercontent.com/AZX0OZ/maclib/refs/heads/main/maclib",
         "https://fastgit.han17.fun/AZX0OZ/maclib/raw/main/maclib"
     })
-    for k_4, v_5 in r_1 do
-        local r_6, r_7 = pcall(function()
-            return game:HttpGet(v_5)
-        end)
+    for k_4, v_5 in r_1, r_2, r_3 do
+        local r_6, r_7 = pcall(_L._httpGet, v_5)
         if r_6 and type(r_7) == "string" and 1000 < #r_7 and not r_7:find("429: Too Many Requests") and not r_7:find("<html") then
             return r_7
         end
@@ -5649,7 +5692,7 @@ else
     _L.v_234 = _L.v_235
 end
 if not _L.v_234 then
-    _L.v_235 = getgenv
+    _L.v_235 = _L._env
     _L.v_235 = _L.v_235()
     _L.v_235.RAILhub_YBA_Loaded = nil
     _L.v_235 = warn
@@ -5682,7 +5725,7 @@ _L.v_235 = _L.v_234:gsub("while%s+not%s+continue%s+do%s+RunService%.RenderSteppe
 _L.v_234 = _L.v_235
 _L.v_235 = _L.v_234:gsub("ContentProvider:PreloadAsync%(assetList%)", "task.spawn(function() pcall(function() ContentProvider:PreloadAsync(assetList) end) end)")
 _L.v_234 = _L.v_235
-local _mlFn, _mlErr = loadstring(_L.v_234)
+local _mlFn, _mlErr = _L._load(_L.v_234, "MacLib")
 if not _mlFn then
     warn("[RAILhub MacLib Compile Error]", tostring(_mlErr))
     error("[RAILhub MacLib Compile Error] " .. tostring(_mlErr), 0)
@@ -5691,12 +5734,12 @@ _L.v_235 = _mlFn()
 _L.v_211 = _L.v_235
 _L.v_235 = fn_51
 _L.v_235("maclib loaded")
-_L.fn_233 = getgenv
-_L.v_212 = _L.fn_233 and _L.fn_233 or _G
-_L.fn_233 = getgenv
+_L.fn_233 = _L._env
+_L.v_212 = _L._env()
+_L.fn_233 = _L._env
 _L.fn_233 = _L.fn_233()
 _L.v_232 = "ItemStickConnections"
-_L.v_234 = getgenv
+_L.v_234 = _L._env
 _L.v_234 = _L.v_234()
 _L.v_235 = "ItemStickConnections"
 _L.v_234 = _L.v_234[_L.v_235]
@@ -5704,15 +5747,15 @@ if not _L.v_234 then
     _L.v_234 = {}
 end
 _L.fn_233[_L.v_232] = _L.v_234
-_L.fn_233 = getgenv
+_L.fn_233 = _L._env
 _L.fn_233 = _L.fn_233()
 _L.v_232 = "InstantMethod"
-_L.v_234 = _L.v_65 and _L.v_65("FarmPosMethod", "Up") or getgenv().InstantMethod or "Up"
+_L.v_234 = _L.v_65 and _L.v_65("FarmPosMethod", "Up") or _L._env().InstantMethod or "Up"
 _L.fn_233[_L.v_232] = _L.v_234
-_L.fn_233 = getgenv
+_L.fn_233 = _L._env
 _L.fn_233 = _L.fn_233()
 _L.v_232 = "SafePlaceCollectionMode"
-_L.v_234 = getgenv
+_L.v_234 = _L._env
 _L.v_234 = _L.v_234()
 _L.v_235 = "SafePlaceCollectionMode"
 _L.v_234 = _L.v_234[_L.v_235]
@@ -5720,13 +5763,12 @@ if not _L.v_234 then
     _L.v_234 = "Batch Collect"
 end
 _L.fn_233[_L.v_232] = _L.v_234
-_L.fn_233 = getgenv
-_L.fn_233 = _L.fn_233 and _L.fn_233 or _G
+_L.fn_233 = _L._env()
 _L.v_232 = "__YBA_RUNTIME"
 _L.v_234 = _L.fn_233[_L.v_232]
 _L.v_235 = type
 _L.v_235 = _L.v_235(_L.v_234)
-if _L.v_235 == "table" and _L.v_235 == "function" then
+if _L.v_235 == "table" and type(_L.v_234.Shutdown) == "function" then
     _L.v_235 = pcall
     _L.v_235(function()
         _L.v_234:Shutdown()
@@ -5751,7 +5793,7 @@ _L.v_213[_L.v_235] = function(arg1)
     v_1.Stopped = true
     if type(v_1.Guis) == "table" then
         local r_2, r_3, r_4 = ipairs(v_1.Guis)
-        for k_5, v_6 in r_2 do
+        for k_5, v_6 in r_2, r_3, r_4 do
             if v_6 and v_6.Parent then
                 pcall(function()
                     v_6:Destroy()
@@ -5767,10 +5809,10 @@ if _L.v_236 then
     _L.v_235[#_L.v_235 + 1] = _L.v_236
 end
 _L.r_237, _L.r_238, _L.r_239 = ipairs(_L.v_235)
-for k_240, v_241 in _L.r_237 do
+for k_240, v_241 in _L.r_237, _L.r_238, _L.r_239 do
     local ipairs_242 = ipairs
     local r_243, r_244, r_245 = ipairs_242(v_241:GetChildren())
-    for k_246, v_247 in r_243 do
+    for k_246, v_247 in r_243, r_244, r_245 do
         if v_247:IsA("ScreenGui") and (v_247.Name == "RAILhubToggle" or v_247.Name == "RAILhubWatermark") then
             v_247:Destroy()
         end
@@ -5790,8 +5832,8 @@ _L.v_236 = function(arg1)
     if type(arg1) ~= "string" or arg1 == "" then
         return false
     end
-    local v_1 = syn and syn.request or http_request or request or http and http.request
-    local v_2 = openbrowser or syn and syn.open_url
+    local v_1 = _L._getHttpReq()
+    local v_2 = (type(openbrowser) == "function" and openbrowser) or (type(syn) == "table" and type(syn.open_url) == "function" and syn.open_url) or nil
     if v_1 then
         local JSONEncode_3 = res_39.JSONEncode
         local v_4 = res_39
@@ -5822,9 +5864,9 @@ _L.v_236 = function(arg1)
 end
 _L.v_214 = function(arg1)
     if arg1 and arg1 ~= "" then
-        if setclipboard then
+        if type(setclipboard) == "function" then
             setclipboard(arg1)
-        elseif toclipboard then
+        elseif type(toclipboard) == "function" then
             toclipboard(arg1)
         end
         local v_1 = _L.v_235(arg1)
@@ -5835,7 +5877,7 @@ _L.v_214 = function(arg1)
 end
 _L.v_248 = nil
 _L.fn_249 = function(arg1, arg2)
-    local v_2 = _L.v_248 or getgenv().RAILhubWindow or _G.RAILhubWindow
+    local v_2 = _L.v_248 or _L._env().RAILhubWindow or _G.RAILhubWindow
     if v_2 and type(v_2.Notify) == "function" then
         pcall(function()
             local Notify_1 = v_2.Notify
@@ -5847,7 +5889,7 @@ _L.fn_249 = function(arg1, arg2)
         end)
     end
 end
-getgenv()._YBA_notifyFn = _L.fn_249
+_L._env()._YBA_notifyFn = _L.fn_249
 _L.tbl_250 = {
     Enabled = _L.v_65 and _L.v_65("WH_Enabled", true) ~= false and _L.v_65("WH_PingRare", true) ~= false
 }
@@ -5860,9 +5902,9 @@ _L.tbl_250.Url = (function()
     if v_2 and v_2 ~= "" then
         return tostring(v_2):gsub("^%s+", ""):gsub("%s+$", "")
     end
-    if getgenv and getgenv().webhook and type(getgenv().webhook) == "string" and getgenv().webhook ~= "" then
+    if _L._env().webhook and type(_L._env().webhook) == "string" and _L._env().webhook ~= "" then
         local tostring_4 = tostring
-        tostring_4 = tostring_4(getgenv().webhook)
+        tostring_4 = tostring_4(_L._env().webhook)
         tostring_4 = tostring_4:gsub("^%s+", "")
         return tostring_4:gsub("%s+$", "")
     end
@@ -5885,7 +5927,7 @@ _L.v_252 = function()
 end
 _L.tbl_250 = {}
 _L.fn_253 = function()
-    return request or http_request or syn and syn.request or http and http.request or fluxus and fluxus.request or getgenv and (getgenv().request or getgenv().http_request)
+    return request or http_request or syn and syn.request or http and http.request or fluxus and fluxus.request or _L._env and (_L._env().request or _L._env().http_request)
 end
 _L.v_254 = false
 _L.fn_255 = function(arg1, arg2)
@@ -5931,7 +5973,7 @@ _L.fn_256 = function()
     task_27.spawn(function()
         while 0 < #_L.tbl_250 do
             local v_3 = table.remove(_L.tbl_250, 1)
-            local v_4 = _L.v_251.Url and _L.v_251.Url ~= "" and _L.v_251.Url or getgenv and getgenv().webhook
+            local v_4 = _L.v_251.Url and _L.v_251.Url ~= "" and _L.v_251.Url or _L._env().webhook
             if v_4 and type(v_4) == "string" and v_4:find("^https?://") then
                 pcall(function()
                     _L.fn_255(v_4, v_3)
@@ -5962,7 +6004,7 @@ end
 _L.v_259 = nil
 _L.v_259 = function()
     local r_1, r_2 = pcall(function()
-        local v_1 = typeof(game:GetService("Players").LocalPlayer) == "Instance" or typeof(v_36) == "Instance" and v_36 or typeof(v_37) == "Instance" and v_37
+        local v_1 = (typeof(game:GetService("Players").LocalPlayer) == "Instance" and game:GetService("Players").LocalPlayer) or (typeof(v_36) == "Instance" and v_36) or (typeof(v_37) == "Instance" and v_37)
         if typeof(v_1) ~= "Instance" then
             return 0
         end
@@ -6031,9 +6073,9 @@ _L.fn_264 = function(arg1)
         end
     end)
     pcall(function()
-        local v_1 = _L.v_75 or getgenv and getgenv().sendReconnectKickWebhook
-        if v_1 then
-            v_1(v_1, "Auto Leave")
+        local whFn_1 = _L.v_75 or _L._env().sendReconnectKickWebhook
+        if whFn_1 then
+            whFn_1(v_1, "Auto Leave")
         end
     end)
     task_27.spawn(function()
@@ -6055,7 +6097,7 @@ _L.fn_264 = function(arg1)
         _L.v_263 = false
     end)
 end
-getgenv()._YBA_SafeLeaveGame = _L.fn_264
+_L._env()._YBA_SafeLeaveGame = _L.fn_264
 _L.v_265 = nil
 _L.v_265 = { last = 0, tries = 0, pauseUntil = 0 }
 _L.v_265.handheld = {
@@ -6179,7 +6221,7 @@ _L.v_212._YBA_AutoLeave = {
         local v_2 = _L.fn_268()
         v_2[v_1] = type(v_2[v_1]) == "table" and v_2[v_1] or {}
         v_2[v_1][arg1] = true
-        v_2[v_1].username = (v_36 or game:GetService("Players").LocalPlayer) and (v_36 and true or not v_36 and game:GetService("Players").LocalPlayer.Name) or "Unknown"
+        v_2[v_1].username = ((v_36 or game:GetService("Players").LocalPlayer) and (v_36 or game:GetService("Players").LocalPlayer).Name) or "Unknown"
         local v_3 = v_2[v_1]
         v_3.lastLeaveTime = os.time()
         v_3 = v_2[v_1]
@@ -6222,7 +6264,7 @@ _L.fn_283 = function(arg1, arg2)
     if not _L.v_251.Enabled then
         return
     end
-    local v_2 = _L.v_251.Url and _L.v_251.Url ~= "" and _L.v_251.Url or getgenv and getgenv().webhook
+    local v_2 = _L.v_251.Url and _L.v_251.Url ~= "" and _L.v_251.Url or _L._env().webhook
     if not v_2 or v_2 == "" or not tostring(v_2):find("^https?://") then
         return
     end
@@ -6236,19 +6278,18 @@ _L.fn_283 = function(arg1, arg2)
     end
 end
 _L.fn_284 = function()
-    local v_1 = typeof(game:GetService("Players").LocalPlayer) == "Instance" or typeof(v_36) == "Instance" and v_36 or typeof(v_37) == "Instance" and v_37
+    local v_1 = (typeof(game:GetService("Players").LocalPlayer) == "Instance" and game:GetService("Players").LocalPlayer) or (typeof(v_36) == "Instance" and v_36) or (typeof(v_37) == "Instance" and v_37)
     local v_2 = 0
     if typeof(v_1) == "Instance" then
         local res_3 = v_1:FindFirstChild("Backpack")
-        local v_4
         if res_3 then
             local r_5, r_6 = pcall(function()
                 return res_3:GetChildren()
             end)
             if r_5 and r_6 then
                 local r_7, r_8, r_9 = ipairs(r_6)
-                for k_10, v_11 in r_7 do
-                    if v_11 and v_4 == "Lucky Arrow" then
+                for k_10, v_11 in r_7, r_8, r_9 do
+                    if v_11 and v_11:IsA("Tool") and v_11.Name == "Lucky Arrow" then
                         v_2 = v_2 + 1
                     end
                 end
@@ -6261,7 +6302,7 @@ _L.fn_284 = function()
             end)
             if r_13 and r_14 then
                 local r_15, r_16, r_17 = ipairs(r_14)
-                for k_18, v_19 in r_15 do
+                for k_18, v_19 in r_15, r_16, r_17 do
                     if v_19 and v_19:IsA("Tool") and v_19.Name == "Lucky Arrow" then
                         v_2 = v_2 + 1
                     end
@@ -6272,7 +6313,7 @@ _L.fn_284 = function()
     return v_2
 end
 _L.v_271 = function()
-    local v_1 = getgenv and getgenv()._YBA_KeyGateCheck
+    local v_1 = _L._env()._YBA_KeyGateCheck
     if type(v_1) ~= "function" or not v_1("Auto Leave (item farm)", { "paid", "giveaway" }, true) then
         return false
     end
@@ -6292,9 +6333,9 @@ _L.v_271 = function()
     end
     return false
 end
-getgenv()._YBA_CheckItemFarmAutoLeave = _L.v_271
+_L._env()._YBA_CheckItemFarmAutoLeave = _L.v_271
 _L.v_272 = function()
-    local v_1 = getgenv and getgenv()._YBA_KeyGateCheck
+    local v_1 = _L._env()._YBA_KeyGateCheck
     if type(v_1) ~= "function" or not v_1("Auto Leave (prestige)", { "paid", "giveaway" }, true) then
         return false
     end
@@ -6316,7 +6357,7 @@ _L.v_272 = function()
     end
     return false
 end
-getgenv()._YBA_CheckAutoPrestigeLeave = _L.v_272
+_L._env()._YBA_CheckAutoPrestigeLeave = _L.v_272
 _L.fn_285 = function(arg1, arg2, arg3)
     if not _L.v_251.Enabled then
         return
@@ -6373,7 +6414,7 @@ _L.fn_286 = function(arg1, arg2, arg3, arg4)
     local tbl_2 = {}
     if arg3 then
         local r_3, r_4, r_5 = ipairs(arg3)
-        for k_6, v_7 in r_3 do
+        for k_6, v_7 in r_3, r_4, r_5 do
             table.insert(tbl_2, v_7)
         end
     end
@@ -6482,26 +6523,26 @@ task_27.spawn(function()
         task_27.wait(10)
         pcall(function()
             if not _L.v_251.Enabled then
-                getgenv()._YBA_MilestonePinged = false
+                _L._env()._YBA_MilestonePinged = false
                 return
             end
             if not _L.v_251.NotifyMilestone then
-                getgenv()._YBA_MilestonePinged = false
+                _L._env()._YBA_MilestonePinged = false
                 return
             end
-            local v_2 = _L.v_251.Url and _L.v_251.Url ~= "" and _L.v_251.Url or getgenv and getgenv().webhook
+            local v_2 = _L.v_251.Url and _L.v_251.Url ~= "" and _L.v_251.Url or _L._env().webhook
             if not v_2 or v_2 == "" then
                 return
             end
             local v_3 = _L.fn_284 and _L.fn_284() or 0
             local v_4 = _L.v_259 and _L.v_259() or 0
             if 9 <= v_3 and 1000000 <= v_4 then
-                if not getgenv()._YBA_MilestonePinged then
-                    getgenv()._YBA_MilestonePinged = true
+                if not _L._env()._YBA_MilestonePinged then
+                    _L._env()._YBA_MilestonePinged = true
                     _L.fn_287(v_3, v_4)
                 end
             else
-                getgenv()._YBA_MilestonePinged = false
+                _L._env()._YBA_MilestonePinged = false
             end
         end)
     end
@@ -6586,9 +6627,9 @@ _L.v_75 = function(arg1, arg2)
     tbl_5 = true
     _L.fn_285(tbl_3, tbl_4, tbl_5)
 end
-getgenv().sendItemPickupWebhook = _L.v_274
-getgenv().sendStandWebhook = _L.v_275
-getgenv().sendMilestoneWebhook = _L.fn_287
+_L._env().sendItemPickupWebhook = _L.v_274
+_L._env().sendStandWebhook = _L.v_275
+_L._env().sendMilestoneWebhook = _L.fn_287
 _L.fn_288 = function(arg1)
     if not _L.v_251.NotifyStaff then
         return
@@ -6604,10 +6645,10 @@ _L.fn_288 = function(arg1)
         }
     }), true)
 end
-getgenv().sendStaffDetectedWebhook = _L.fn_288
-getgenv().sendPrestigeWebhook = _L.v_276
-getgenv().sendReconnectKickWebhook = _L.v_75
-getgenv().sendTestWebhook = _L.v_273
+_L._env().sendStaffDetectedWebhook = _L.fn_288
+_L._env().sendPrestigeWebhook = _L.v_276
+_L._env().sendReconnectKickWebhook = _L.v_75
+_L._env().sendTestWebhook = _L.v_273
 _L.v_289 = nil
 _L.v_277 = function()
     pcall(function()
@@ -6615,7 +6656,7 @@ _L.v_277 = function()
         if v_1 and v_36 and v_36.Idled then
             local pairs_2 = pairs
             local r_3, r_4, r_5 = pairs_2(v_1(v_36.Idled))
-            for k_6, v_7 in r_3 do
+            for k_6, v_7 in r_3, r_4, r_5 do
                 if v_7.Disable then
                     v_7:Disable()
                 elseif v_7.Disconnect then
@@ -6650,7 +6691,7 @@ _L.v_278 = function()
         if v_1 and v_36 and v_36.Idled then
             local pairs_2 = pairs
             local r_3, r_4, r_5 = pairs_2(v_1(v_36.Idled))
-            for k_6, v_7 in r_3 do
+            for k_6, v_7 in r_3, r_4, r_5 do
                 if v_7.Enable then
                     v_7:Enable()
                 end
@@ -6658,8 +6699,8 @@ _L.v_278 = function()
         end
     end)
 end
-getgenv().enableAntiAfk = _L.v_277
-getgenv().disableAntiAfk = _L.v_278
+_L._env().enableAntiAfk = _L.v_277
+_L._env().disableAntiAfk = _L.v_278
 task_27.spawn(function()
     task_27.wait(1)
     local r_1, r_2 = pcall(function()
@@ -6712,7 +6753,7 @@ _L.v_280 = function(arg1)
     local res_1 = tostring(arg1):lower()
     if type(_L.tbl_290) == "table" then
         local r_2, r_3, r_4 = pairs(_L.tbl_290)
-        for k_5, v_6 in r_2 do
+        for k_5, v_6 in r_2, r_3, r_4 do
             if type(k_5) == "string" and type(v_6) == "string" and v_6 ~= "" then
                 pcall(function()
                     res_1 = res_1:gsub(k_5, v_6)
@@ -6853,7 +6894,7 @@ _L.fn_295 = function(arg1)
     end
     local pairs_2 = pairs
     local r_3, r_4, r_5 = pairs_2(v_1:GetChildren())
-    for k_6, v_7 in r_3 do
+    for k_6, v_7 in r_3, r_4, r_5 do
         local res_8 = v_7:FindFirstChild("ProximityPrompt")
         if res_8 then
             pcall(function()
@@ -6877,7 +6918,7 @@ enableInstantPickup = function()
             if not _L.v_294 or _L.v_297 or tick() - _L.v_298 < _L.v_299 then
                 return
             end
-            if _L.v_183 or getgenv()._YBA_SellingBusy then
+            if _L.v_183 or _L._env()._YBA_SellingBusy then
                 return
             end
             local r_1, r_2 = findItemPartAndPrompt(arg1)
@@ -6910,9 +6951,9 @@ disableInstantPickup = function()
         _L.v_296 = nil
     end
 end
-_L.v_301 = getgenv()
+_L.v_301 = _L._env()
 _L.v_302 = "ItemESPData"
-_L.v_303 = getgenv().ItemESPData
+_L.v_303 = _L._env().ItemESPData
 if not _L.v_303 then
     _L.v_303 = {}
     _L.v_303.enabled = false
@@ -6923,7 +6964,7 @@ if not _L.v_303 then
     _L.v_303.hasFilter = false
 end
 _L.v_301[_L.v_302] = _L.v_303
-_L.v_301 = getgenv
+_L.v_301 = _L._env
 _L.v_301 = _L.v_301()
 _L.v_302 = "ItemESPData"
 _L.v_301 = _L.v_301[_L.v_302]
@@ -6939,17 +6980,17 @@ _L.v_301 = function(arg1)
     local v_2 = false
     if arg1 and 0 < #arg1 then
         local r_3, r_4, r_5 = ipairs(arg1)
-        for k_6, v_7 in r_3 do
+        for k_6, v_7 in r_3, r_4, r_5 do
             tbl_1[_L.v_281(v_7)] = true
             tbl_1[tostring(v_7)] = true
             v_2 = true
         end
     end
-    getgenv().ItemESPData.selectedLookup = tbl_1
-    getgenv().ItemESPData.hasFilter = v_2
+    _L._env().ItemESPData.selectedLookup = tbl_1
+    _L._env().ItemESPData.hasFilter = v_2
 end
 _L.v_302 = function(arg1)
-    local ItemESPData_1 = getgenv().ItemESPData
+    local ItemESPData_1 = _L._env().ItemESPData
     if not ItemESPData_1.hasFilter then
         return true
     end
@@ -6974,7 +7015,7 @@ findItemPartAndPrompt = function(arg1)
     else
         local ipairs_3 = ipairs
         local r_4, r_5, r_6 = ipairs_3(arg1:GetChildren())
-        for k_7, v_8 in r_4 do
+        for k_7, v_8 in r_4, r_5, r_6 do
             if v_8:IsA("BasePart") and v_8.Transparency < 1 then
                 v_2 = v_8
                 break
@@ -7033,7 +7074,7 @@ parentEspGui = function(arg1)
     return arg1.Parent ~= nil
 end
 _L.fn_304 = function(arg1)
-    local ItemESPData_1 = getgenv().ItemESPData
+    local ItemESPData_1 = _L._env().ItemESPData
     local v_2 = ItemESPData_1.guis[arg1]
     if v_2 then
         pcall(v_2.Destroy, v_2)
@@ -7045,9 +7086,9 @@ _L.fn_305 = function(arg1)
     return res_1:find("lucky", 1, true) ~= nil or res_1:find("candy", 1, true) ~= nil
 end
 clearItemESP = function()
-    local ItemESPData_1 = getgenv().ItemESPData
+    local ItemESPData_1 = _L._env().ItemESPData
     local r_2, r_3, r_4 = pairs(ItemESPData_1.guis)
-    for k_5, v_6 in r_2 do
+    for k_5, v_6 in r_2, r_3, r_4 do
         if v_6 then
             pcall(v_6.Destroy, v_6)
         end
@@ -7056,7 +7097,7 @@ clearItemESP = function()
     r_2 = pairs
     r_3 = ItemESPData_1.conns
     r_2, r_3, r_4 = r_2(r_3)
-    for k_7, v_8 in r_2 do
+    for k_7, v_8 in r_2, r_3, r_4 do
         if v_8 then
             pcall(v_8.Disconnect, v_8)
         end
@@ -7064,7 +7105,7 @@ clearItemESP = function()
     end
 end
 _L.fn_306 = function(arg1)
-    local ItemESPData_1 = getgenv().ItemESPData
+    local ItemESPData_1 = _L._env().ItemESPData
     if not ItemESPData_1.enabled or not arg1 or not arg1.Parent then
         return
     end
@@ -7131,7 +7172,7 @@ _L.fn_306 = function(arg1)
     end
 end
 refreshItemESP = function()
-    local ItemESPData_1 = getgenv().ItemESPData
+    local ItemESPData_1 = _L._env().ItemESPData
     local v_2 = _L.fn_292()
     if not ItemESPData_1.enabled or not _L.fn_292() then
         clearItemESP()
@@ -7141,14 +7182,14 @@ refreshItemESP = function()
     local ipairs_3 = ipairs
     local r_4, r_5, r_6 = ipairs_3(v_2:GetChildren())
     local tbl_7 = {}
-    for k_8, v_9 in r_4 do
+    for k_8, v_9 in r_4, r_5, r_6 do
         tbl_7[v_9] = true
         _L.fn_306(v_9)
     end
     r_4 = pairs
     r_5 = ItemESPData_1.guis
     r_4, r_5, r_6 = r_4(r_5)
-    for k_10, v_11 in r_4 do
+    for k_10, v_11 in r_4, r_5, r_6 do
         if not tbl_7[k_10] or not k_10.Parent then
             if v_11 then
                 pcall(v_11.Destroy, v_11)
@@ -7158,9 +7199,9 @@ refreshItemESP = function()
     end
 end
 setItemESPFilter = function(arg1)
-    getgenv().ItemESPData.selected = arg1 or {}
+    _L._env().ItemESPData.selected = arg1 or {}
     local v_1 = _L.v_301
-    v_1(getgenv().ItemESPData.selected)
+    v_1(_L._env().ItemESPData.selected)
     v_1 = clearItemESP
     v_1()
     v_1 = task_27
@@ -7173,14 +7214,14 @@ setItemESPTextSize = function(arg1)
     floor_2 = floor_2(tonumber(arg1) or 14)
     clamp_1 = clamp_1(floor_2, 8, 28)
     arg1 = clamp_1
-    clamp_1 = getgenv
+    clamp_1 = _L._env
     clamp_1 = clamp_1()
     clamp_1 = clamp_1.ItemESPData
     if clamp_1 then
         clamp_1.textSize = arg1
         floor_2 = pairs
         local r_3, r_4, r_5 = floor_2(clamp_1.guis)
-        for k_6, v_7 in r_3 do
+        for k_6, v_7 in r_3, r_4, r_5 do
             pcall(function()
                 local v_1 = v_7
                 v_1.Size = UDim2.fromOffset(200, arg1 + 12)
@@ -7199,7 +7240,7 @@ setItemESPTextSize = function(arg1)
     return arg1
 end
 setItemESP = function(arg1)
-    local ItemESPData_1 = getgenv().ItemESPData
+    local ItemESPData_1 = _L._env().ItemESPData
     ItemESPData_1.enabled = arg1
     clearItemESP()
     if not arg1 then
@@ -7289,7 +7330,7 @@ _L.r_307, _L.r_308, _L.r_309 = ipairs({
     "warycoolio"
 })
 _L.tbl_310 = {}
-for k_311, v_312 in _L.r_307 do
+for k_311, v_312 in _L.r_307, _L.r_308, _L.r_309 do
     _L.tbl_310[v_312:lower()] = true
 end
 _L.r_307 = function(arg1)
@@ -7299,10 +7340,10 @@ _L.r_307 = function(arg1)
     local res_1 = tostring(arg1.Name):lower()
     return _L.tbl_310[res_1] == true or _L.tbl_310[tostring(arg1.DisplayName):lower()] == true
 end
-_L.r_308 = getgenv
+_L.r_308 = _L._env
 _L.r_308 = _L.r_308()
 _L.r_309 = "StaffDetectorData"
-_L.v_313 = getgenv().StaffDetectorData
+_L.v_313 = _L._env().StaffDetectorData
 if not _L.v_313 then
     _L.v_313 = {}
     _L.v_313.autoKick = _L.v_65("StaffAutoKick", true)
@@ -7320,7 +7361,7 @@ _L.r_308 = function(arg1)
         if _L.fn_288 then
             _L.fn_288(arg1)
         end
-        if getgenv().StaffDetectorData.autoKick then
+        if _L._env().StaffDetectorData.autoKick then
             local Name_1 = arg1.Name
             task_27.delay(0.1, function()
                 v_36:Kick("Found Mod: " .. Name_1 .. " | Reason: Anti-Staff Auto Kick")
@@ -7329,7 +7370,7 @@ _L.r_308 = function(arg1)
     end
 end
 checkStaffMember = _L.r_308
-_L.r_308 = getgenv
+_L.r_308 = _L._env
 _L.r_308 = _L.r_308()
 _L.r_309 = "StabilityControlEnabled"
 _L.v_313 = _L.v_65
@@ -7351,9 +7392,9 @@ res_40.Heartbeat:Connect(function(arg1)
     end
 end)
 _L.fn_315 = function()
-    local StaffDetectorData_1 = getgenv().StaffDetectorData
+    local StaffDetectorData_1 = _L._env().StaffDetectorData
     local r_2, r_3, r_4 = pairs(StaffDetectorData_1.highlights)
-    for k_5, v_6 in r_2 do
+    for k_5, v_6 in r_2, r_3, r_4 do
         if v_6 then
             pcall(v_6.Destroy, v_6)
         end
@@ -7361,7 +7402,7 @@ _L.fn_315 = function()
     r_2 = pairs
     r_3 = StaffDetectorData_1.labels
     r_2, r_3, r_4 = r_2(r_3)
-    for k_7, v_8 in r_2 do
+    for k_7, v_8 in r_2, r_3, r_4 do
         if v_8 then
             pcall(v_8.Destroy, v_8)
         end
@@ -7372,15 +7413,15 @@ _L.fn_315 = function()
     StaffDetectorData_1.labels = r_2
 end
 refreshStaffESP = function()
-    local StaffDetectorData_1 = getgenv().StaffDetectorData
-    if not StaffDetectorData_1.espEnabled or getgenv().PlayerESPData and getgenv().PlayerESPData.enabled then
+    local StaffDetectorData_1 = _L._env().StaffDetectorData
+    if not StaffDetectorData_1.espEnabled or _L._env().PlayerESPData and _L._env().PlayerESPData.enabled then
         _L.fn_315()
         return
     end
     local ipairs_2 = ipairs
     local r_3, r_4, r_5 = ipairs_2(res_34:GetPlayers())
     local tbl_6 = {}
-    for k_7, v_8 in r_3 do
+    for k_7, v_8 in r_3, r_4, r_5 do
         if v_8 ~= v_36 and _L.r_307(v_8) then
             tbl_6[v_8] = true
             local Character_9 = v_8.Character
@@ -7447,7 +7488,7 @@ refreshStaffESP = function()
     r_3 = pairs
     r_4 = StaffDetectorData_1.highlights
     r_3, r_4, r_5 = r_3(r_4)
-    for k_19, v_20 in r_3 do
+    for k_19, v_20 in r_3, r_4, r_5 do
         if not tbl_6[k_19] then
             if v_20 then
                 pcall(v_20.Destroy, v_20)
@@ -7458,7 +7499,7 @@ refreshStaffESP = function()
     r_3 = pairs
     r_4 = StaffDetectorData_1.labels
     r_3, r_4, r_5 = r_3(r_4)
-    for k_21, v_22 in r_3 do
+    for k_21, v_22 in r_3, r_4, r_5 do
         if not tbl_6[k_21] then
             if v_22 then
                 pcall(v_22.Destroy, v_22)
@@ -7470,7 +7511,7 @@ end
 _L.ipairs_316 = ipairs
 _L.r_317, _L.r_318, _L.r_319 = _L.ipairs_316(res_34:GetPlayers())
 _L.fn_320 = function()
-    if not getgenv().StabilityControlEnabled then
+    if not _L._env().StabilityControlEnabled then
         return true
     end
     if _L.v_314 < 10 then
@@ -7497,7 +7538,7 @@ _L.fn_320 = function()
     v_3 = true
     return v_3
 end
-for k_321, v_322 in _L.r_317 do
+for k_321, v_322 in _L.r_317, _L.r_318, _L.r_319 do
     checkStaffMember(v_322)
 end
 _L.r_317 = "PlayerAdded"
@@ -7507,17 +7548,17 @@ _L.r_319 = function(arg1)
     arg1.CharacterAdded:Connect(function()
         task_27.delay(0.5, function()
             checkStaffMember(arg1)
-            if getgenv().StaffDetectorData.espEnabled then
+            if _L._env().StaffDetectorData.espEnabled then
                 refreshStaffESP()
             end
         end)
     end)
 end
 _L.r_317:Connect(_L.r_319)
-_L.r_317 = getgenv
+_L.r_317 = _L._env
 _L.r_317 = _L.r_317()
 _L.r_318 = "PlayerESPData"
-_L.r_319 = getgenv
+_L.r_319 = _L._env
 _L.r_319 = _L.r_319()
 _L.r_319 = _L.r_319.PlayerESPData
 if not _L.r_319 then
@@ -7535,9 +7576,9 @@ if not _L.r_319 then
 end
 _L.r_317[_L.r_318] = _L.r_319
 _L.r_317 = function()
-    local PlayerESPData_1 = getgenv().PlayerESPData
+    local PlayerESPData_1 = _L._env().PlayerESPData
     local r_2, r_3, r_4 = pairs(PlayerESPData_1.highlights)
-    for k_5, v_6 in r_2 do
+    for k_5, v_6 in r_2, r_3, r_4 do
         if v_6 then
             pcall(v_6.Destroy, v_6)
         end
@@ -7545,7 +7586,7 @@ _L.r_317 = function()
     r_2 = pairs
     r_3 = PlayerESPData_1.labels
     r_2, r_3, r_4 = r_2(r_3)
-    for k_7, v_8 in r_2 do
+    for k_7, v_8 in r_2, r_3, r_4 do
         if v_8 then
             pcall(v_8.Destroy, v_8)
         end
@@ -7553,7 +7594,7 @@ _L.r_317 = function()
     r_2 = pairs
     r_3 = PlayerESPData_1.conns
     r_2, r_3, r_4 = r_2(r_3)
-    for k_9, v_10 in r_2 do
+    for k_9, v_10 in r_2, r_3, r_4 do
         if v_10 then
             pcall(v_10.Disconnect, v_10)
         end
@@ -7566,7 +7607,7 @@ _L.r_317 = function()
     PlayerESPData_1.conns = r_2
 end
 _L.r_318 = function(arg1, arg2)
-    local PlayerESPData_1 = getgenv().PlayerESPData
+    local PlayerESPData_1 = _L._env().PlayerESPData
     if not PlayerESPData_1.enabled or arg1 == v_36 then
         return
     end
@@ -7684,7 +7725,7 @@ _L.r_318 = function(arg1, arg2)
     v_12.Enabled = 0 < #tbl_15
 end
 _L.r_319 = function()
-    local PlayerESPData_1 = getgenv().PlayerESPData
+    local PlayerESPData_1 = _L._env().PlayerESPData
     if not PlayerESPData_1.enabled then
         _L.r_317()
         return
@@ -7694,7 +7735,7 @@ _L.r_319 = function()
     local ipairs_4 = ipairs
     local r_5, r_6, r_7 = ipairs_4(res_34:GetPlayers())
     local tbl_8 = {}
-    for k_9, v_10 in r_5 do
+    for k_9, v_10 in r_5, r_6, r_7 do
         if v_10 ~= v_36 then
             tbl_8[v_10] = true
             _L.r_318(v_10, v_3)
@@ -7703,7 +7744,7 @@ _L.r_319 = function()
     r_5 = pairs
     r_6 = PlayerESPData_1.highlights
     r_5, r_6, r_7 = r_5(r_6)
-    for k_11, v_12 in r_5 do
+    for k_11, v_12 in r_5, r_6, r_7 do
         if not tbl_8[k_11] then
             if v_12 then
                 pcall(v_12.Destroy, v_12)
@@ -7714,7 +7755,7 @@ _L.r_319 = function()
     r_5 = pairs
     r_6 = PlayerESPData_1.labels
     r_5, r_6, r_7 = r_5(r_6)
-    for k_13, v_14 in r_5 do
+    for k_13, v_14 in r_5, r_6, r_7 do
         if not tbl_8[k_13] then
             if v_14 then
                 pcall(v_14.Destroy, v_14)
@@ -7725,11 +7766,11 @@ _L.r_319 = function()
 end
 refreshPlayerESP = _L.r_319
 _L.r_319 = function(arg1)
-    local PlayerESPData_1 = getgenv().PlayerESPData
+    local PlayerESPData_1 = _L._env().PlayerESPData
     PlayerESPData_1.enabled = arg1
     _L.r_317()
     if not arg1 then
-        if getgenv().StaffDetectorData.espEnabled then
+        if _L._env().StaffDetectorData.espEnabled then
             refreshStaffESP()
         end
         return
@@ -7764,10 +7805,10 @@ _L.r_319 = function(arg1)
     insert_2(conns_3)
 end
 setPlayerESP = _L.r_319
-_L.r_319 = getgenv
+_L.r_319 = _L._env
 _L.r_319 = _L.r_319()
 _L.r_319._YBA_setPlayerESP = setPlayerESP
-_L.r_319 = getgenv
+_L.r_319 = _L._env
 _L.r_319 = _L.r_319()
 _L.r_319._YBA_refreshPlayerESP = refreshPlayerESP
 _L.r_319 = _L.v_65
@@ -7809,7 +7850,7 @@ _L.fn_327 = function(arg1)
         table.clear(_L.tbl_323)
     else
         local r_2, r_3, r_4 = pairs(_L.tbl_323)
-        for k_5 in r_2 do
+        for k_5 in r_2, r_3, r_4 do
             v_1 = _L.tbl_323
             v_1[k_5] = nil
         end
@@ -7820,7 +7861,7 @@ _L.fn_327 = function(arg1)
     end
     local ipairs_6 = ipairs
     local r_7, r_8, r_9 = ipairs_6(arg1:GetDescendants())
-    for k_10, v_11 in r_7 do
+    for k_10, v_11 in r_7, r_8, r_9 do
         if v_11:IsA("BasePart") then
             _L.tbl_323[#_L.tbl_323 + 1] = v_11
         end
@@ -7828,7 +7869,7 @@ _L.fn_327 = function(arg1)
 end
 isAnyNoclipActive = function()
     local r_1, r_2, r_3 = pairs(_L.tbl_326)
-    for k_4, v_5 in r_1 do
+    for k_4, v_5 in r_1, r_2, r_3 do
         if v_5 == true then
             return true
         end
@@ -7891,11 +7932,15 @@ _L.v_331 = function(arg1, arg2)
         return
     end
     local v_2 = yba_collOwners[arg1]
-    if v_2 and true or not v_2 and next(v_2) == nil then
+    if not v_2 then
+        v_2 = {}
+        yba_collOwners[arg1] = v_2
+    end
+    if next(v_2) == nil then
         local ipairs_3 = ipairs
         local r_4, r_5, r_6 = ipairs_3(arg1:GetDescendants())
         local tbl_7 = {}
-        for k_8, v_9 in r_4 do
+        for k_8, v_9 in r_4, r_5, r_6 do
             if v_9:IsA("BasePart") then
                 tbl_7[v_9] = v_9.CanCollide
             end
@@ -7919,7 +7964,7 @@ _L.v_331 = function(arg1)
         return false
     end
     local r_2, r_3, r_4 = pairs(v_1)
-    for k_5, v_6 in r_2 do
+    for k_5, v_6 in r_2, r_3, r_4 do
         if k_5.Parent then
             pcall(function()
                 k_5.CanCollide = v_6
@@ -7945,7 +7990,7 @@ _L.v_331 = function(arg1)
     if not v_1 then
         local ipairs_3 = ipairs
         local r_4, r_5, r_6 = ipairs_3(arg1:GetDescendants())
-        for k_7, v_8 in r_4 do
+        for k_7, v_8 in r_4, r_5, r_6 do
             if v_8:IsA("BasePart") then
                 if tbl_2[v_8.Name] then
                     pcall(function()
@@ -8042,7 +8087,7 @@ end
 disableNoclip = function(arg1)
     if arg1 == true or arg1 == "force" then
         local r_1, r_2, r_3 = pairs(_L.tbl_326)
-        for k_4 in r_1 do
+        for k_4 in r_1, r_2, r_3 do
             _L.tbl_326[k_4] = false
         end
         r_1 = _L.fn_333
@@ -8129,7 +8174,7 @@ pcall(function()
     if type(isfile) == "function" and isfile(v_52 .. "/NO_HOOKS.txt") then
         _L.v_336 = true
     end
-    if getgenv and getgenv().RAILHUB_NO_HOOKS then
+    if _L._env().RAILHUB_NO_HOOKS then
         _L.v_336 = true
     end
 end)
@@ -8170,15 +8215,18 @@ _L.r_342, _L.r_343 = pcall(function()
     if not r_3 or type(r_4) ~= "function" or r_4() ~= 7 then
         error("newcclosure is not functional")
     end
+    local _ncc = newcclosure
+    local _cc = checkcaller
+    local _gcs = getcallingscript
     local hookmetamethod_5 = hookmetamethod
     local v_6 = Vector3.new()
-    hookmetamethod_5 = hookmetamethod_5(v_6, "__index", newcclosure(function(arg1, arg2)
+    hookmetamethod_5 = hookmetamethod_5(v_6, "__index", _ncc(function(arg1, arg2)
         if _L.v_338 then
             return _L.v_337(arg1, arg2)
         end
         if arg2 == "magnitude" then
-            local _cs = getcallingscript and getcallingscript()
-            if not checkcaller() and _cs and tostring(_cs) == "ItemSpawn" then
+            local _cs = type(_gcs) == "function" and _gcs()
+            if not _cc() and _cs and tostring(_cs) == "ItemSpawn" then
                 return 0
             end
         elseif _L.v_339 and arg2 == "YBA_HOOK_PROBE" then
@@ -8190,7 +8238,7 @@ _L.r_342, _L.r_343 = pcall(function()
     hookmetamethod_5 = "  ___XP DE KEY"
     v_6 = hookmetamethod
     local game_7 = game
-    v_6 = v_6(game_7, "__namecall", newcclosure(function(arg1, ...)
+    v_6 = v_6(game_7, "__namecall", _ncc(function(arg1, ...)
         local v_1 = ...
         if _L.v_338 then
             return _L.v_340(arg1, ...)
@@ -8198,7 +8246,7 @@ _L.r_342, _L.r_343 = pcall(function()
         if _L.v_339 and v_1 == "__yba_probe__" and rawequal(arg1, game) then
             return "__yba_probe_ok__"
         end
-        if v_1 == "idklolbrah2de" and not checkcaller() and rawequal(arg1.Name, "Returner") then
+        if v_1 == "idklolbrah2de" and not _cc() and rawequal(arg1.Name, "Returner") then
             return hookmetamethod_5
         end
         return _L.v_340(arg1, ...)
@@ -8208,22 +8256,22 @@ _L.r_342, _L.r_343 = pcall(function()
     game_7 = function()
         local hookmetamethod_1 = hookmetamethod
         local game_2 = game
-        hookmetamethod_1 = hookmetamethod_1(game_2, "__concat", newcclosure(function(arg1, arg2)
+        hookmetamethod_1 = hookmetamethod_1(game_2, "__concat", _ncc(function(arg1, arg2)
             local v_1 = typeof(arg1) == "Instance" and arg1.Name or tostring(arg1)
             return v_1 .. (typeof(arg2) == "Instance" and arg2.Name or tostring(arg2))
         end))
         _L.v_341 = hookmetamethod_1
-        hookmetamethod_1 = getgenv
+        hookmetamethod_1 = _L._env
         hookmetamethod_1 = hookmetamethod_1()
         game_2 = _L.v_341
         hookmetamethod_1.oldConcat = game_2
     end
     v_6(game_7)
-    v_6 = getgenv
+    v_6 = _L._env
     v_6 = v_6()
     game_7 = _L.v_337
     v_6.oldMagnitude = game_7
-    v_6 = getgenv
+    v_6 = _L._env
     v_6 = v_6()
     game_7 = _L.v_340
     v_6.oldNc = game_7
@@ -8234,7 +8282,7 @@ _L.r_342, _L.r_343 = pcall(function()
     v_6 = type
     game_7 = _L.v_337
     v_6 = v_6(game_7)
-    if v_6 ~= "function" or v_6 ~= "function" then
+    if v_6 ~= "function" then
         v_6 = error
         game_7 = "hook did not return original function"
         v_6(game_7)
@@ -8284,15 +8332,15 @@ if not _L.r_342 then
 else
     fn_51("Bypass verified: hooks are active")
 end
-getgenv()._YBA_bypassSuccess = _L.r_342 and true or false
-getgenv()._YBA_applyTravelMethod = function(arg1)
+_L._env()._YBA_bypassSuccess = _L.r_342 and true or false
+_L._env()._YBA_applyTravelMethod = function(arg1)
     local v_1 = arg1 == "Teleport"
-    getgenv()._YBA_directTP = v_1 and getgenv()._YBA_bypassSuccess == true or false
-    return getgenv()._YBA_directTP
+    _L._env()._YBA_directTP = v_1 and _L._env()._YBA_bypassSuccess == true or false
+    return _L._env()._YBA_directTP
 end
 _L.v_345 = _L.v_65 and _L.v_65("FarmTravelMethod") or (_L.v_65 and _L.v_65("UseTeleportFarm", true)) == false and "Tween" or "Teleport"
-getgenv()._YBA_applyTravelMethod(_L.v_345)
-_L.v_345 = getgenv
+_L._env()._YBA_applyTravelMethod(_L.v_345)
+_L.v_345 = _L._env
 _L.v_345 = _L.v_345()
 _L.v_346 = "_YBA_BypassNotice"
 _L.v_347 = _L.r_342 and { "YBA Script", "Anti-teleport bypass verified and active" } or nil
@@ -8311,7 +8359,7 @@ _L.fn_348 = function()
     end
     return false
 end
-getgenv()._YBA_isWinterSeason = _L.fn_348
+_L._env()._YBA_isWinterSeason = _L.fn_348
 _L.v_349 = false
 _L.v_350 = (function()
     if not _L.v_349 and _L.fn_348() then
@@ -8324,7 +8372,7 @@ _L.v_270 = function()
     _G.MenuHeaderImageUrl = _L.v_350
     return _L.v_350
 end
-getgenv()._YBA_resolveMenuHeaderImage = _L.v_270
+_L._env()._YBA_resolveMenuHeaderImage = _L.v_270
 _L.CurrentCamera_352 = res_44.CurrentCamera
 _L.v_353 = _L.CurrentCamera_352 and _L.CurrentCamera_352.ViewportSize.Y or 1080
 _L.v_354 = _L.CurrentCamera_352 and _L.CurrentCamera_352.ViewportSize.X or 1920
@@ -8362,7 +8410,7 @@ if _L.Window_356 == _L.v_357 then
     _L.tbl_358 = _L.v_355
     _L.Window_356(_L.v_357, _L.tbl_358)
 end
-_L.Window_356 = getgenv
+_L.Window_356 = _L._env
 _L.Window_356 = _L.Window_356()
 _L.v_357 = "RAILhubWindow"
 _L.Window_356[_L.v_357] = _L.v_248
@@ -8412,12 +8460,12 @@ _L.tbl_358 = "Settings"
 _L.v_359 = "rbxassetid://7734053495"
 _L.v_357[_L.tbl_358] = _L.Window_356:Tab({ Name = "Settings", Image = _L.v_359 })
 _L.v_282 = _L.v_357
-_L.v_357 = getgenv
+_L.v_357 = _L._env
 _L.v_357 = _L.v_357()
 _L.tbl_358 = "YBA_Tabs"
 _L.v_357[_L.tbl_358] = _L.v_282
 _L.v_357 = {}
-_L.tbl_358 = getgenv
+_L.tbl_358 = _L._env
 _L.tbl_358 = _L.tbl_358()
 _L.tbl_358._YBA_LiveWidgets = _L.v_357
 _L.tbl_358 = function(arg1)
@@ -8425,16 +8473,16 @@ _L.tbl_358 = function(arg1)
         return arg1
     end
     local r_1, r_2, r_3 = ipairs({ "Toggle", "Slider", "Dropdown", "Input" })
-    for k_4, v_5 in r_1 do
+    for k_4, v_5 in r_1, r_2, r_3 do
         local v_6 = arg1[v_5]
         if type(v_6) == "function" then
             arg1[v_5] = function(arg1, arg2, ...)
                 local v_1 = v_6(arg1, arg2, ...)
                 pcall(function()
-                    local v_1 = type(arg2) == "table" and arg2.LiveKey or nil
-                    if v_1 and v_1 then
-                        _L.v_357[v_1] = _L.v_357[v_1] or {}
-                        table.insert(_L.v_357[v_1], { w = v_1, kind = v_5, settings = arg2 })
+                    local liveKey_1 = type(arg2) == "table" and arg2.LiveKey or nil
+                    if liveKey_1 then
+                        _L.v_357[liveKey_1] = _L.v_357[liveKey_1] or {}
+                        table.insert(_L.v_357[liveKey_1], { w = v_1, kind = v_5, settings = arg2 })
                     end
                 end)
                 return v_1
@@ -8444,7 +8492,7 @@ _L.tbl_358 = function(arg1)
     return arg1
 end
 _L.r_360, _L.r_361, _L.r_362 = pairs(_L.v_282)
-for k_363, v_364 in _L.r_360 do
+for k_363, v_364 in _L.r_360, _L.r_361, _L.r_362 do
     local v_365 = type(v_364) == "table" and v_364.Section or nil
     if type(v_365) == "function" then
         v_364.Section = function(arg1, ...)
@@ -8598,7 +8646,7 @@ blocksanim_perfect = {
             def = 0.5,
             dist = 160,
             chckfunc = function()
-                return _G.rodblocking or coliseumenabled
+                return _G.rodblocking or (_L.tbl_366 and _L.tbl_366.coliseumenabled)
             end
         }
     },
@@ -8691,7 +8739,7 @@ blocksanim_perfect = {
                 task_27.wait()
                 local ipairs_4 = ipairs
                 local r_5, r_6, r_7 = ipairs_4(res_1:GetChildren())
-                for k_8, v_9 in r_5 do
+                for k_8, v_9 in r_5, r_6, r_7 do
                     if v_9:IsA("Sound") and v_9.SoundId == "rbxassetid://7217913060" then
                         return false
                     end
@@ -9090,6 +9138,7 @@ reqblock = function(arg1, arg2, arg3, arg4, arg5, arg6)
     end
     _L.lastblock_375 = _L.lastblock_375 + 1
     local v_8 = _L.lastblock_375
+    local reqStart_10 = tick()
     if 0 < arg2 then
         task_27.wait(arg2)
     end
@@ -9103,7 +9152,7 @@ reqblock = function(arg1, arg2, arg3, arg4, arg5, arg6)
     max_9 = 0.4 + max_9
     max_9 = max_9 + (arg3 or 0)
     task_27.wait(max_9)
-    if arg6 and tick() - v_10 < 8 and (not _L.lboverriding_373 or _L.lastblock_375 == v_8) and not _L.fn_392() then
+    if arg6 and tick() - reqStart_10 < 8 and (not _L.lboverriding_373 or _L.lastblock_375 == v_8) and not _L.fn_392() then
         local r_11, r_12 = pcall(arg6)
         if r_11 then
             if not r_12 then
@@ -9145,7 +9194,7 @@ end
 _L.fn_403 = function(arg1)
     if _L.blockactions_376 and _L.overriders_389 and _L.overriders_389[_L.lastbad_379] then
         local r_1, r_2, r_3 = ipairs(_L.overriders_389[_L.lastbad_379])
-        for k_4, v_5 in r_1 do
+        for k_4, v_5 in r_1, r_2, r_3 do
             if v_5 == arg1 then
                 return false
             end
@@ -9185,18 +9234,21 @@ _L.fn_407 = function(arg1)
     return _L.v_401 <= Vector3.new(LookVector_4.X, 0, LookVector_4.Z).Unit:Dot(v_3.Unit)
 end
 _L.fn_408 = function(arg1, arg2, arg3, arg4)
-    if not getgenv().BB_DEBUG then
+    if not _L._env().BB_DEBUG then
         return
     end
     pcall(function()
         local v_1 = arg1:IsA("AnimationTrack") and tostring(arg1.Animation.AnimationId) or tostring(arg1.SoundId)
-        if not v_1:find("507767714") and not v_1:find("507777826") and not v_1:find("40955") and getgenv().BB_DEBUG ~= "all" then
+        if not v_1:find("507767714") and not v_1:find("507777826") and not v_1:find("40955") and _L._env().BB_DEBUG ~= "all" then
             return
         end
         local v_2 = -1
         local v_3 = game.Players.LocalPlayer.Character and game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
         if v_3 and arg2 then
             v_2 = math.floor((v_3.Position - arg2.Position).Magnitude)
+        end
+        if type(appendfile) ~= "function" then
+            return
         end
         local appendfile_4 = appendfile
         local format_5 = string.format
@@ -9223,7 +9275,7 @@ _L.fn_409 = function(arg1, arg2, arg3, arg4)
         local v_7 = arg4[i_5]
         if v_7 and type(v_7) == "table" then
             local r_8, r_9, r_10 = ipairs(v_7)
-            for k_11, v_12 in r_8 do
+            for k_11, v_12 in r_8, r_9, r_10 do
                 if type(v_12) ~= "table" or not v_12[2].coliseum or _L.coliseumenabled_372 then
                     local v_13 = type(v_12) ~= "table" and v_12 or v_12[1]
                     if _L.fn_403(v_13) then
@@ -9254,7 +9306,7 @@ _L.fn_409 = function(arg1, arg2, arg3, arg4)
                                 local ipairs_18 = ipairs
                                 local r_19, r_20, r_21 = ipairs_18(arg1.Parent:GetChildren())
                                 local v_22 = false
-                                for k_23, v_24 in r_19 do
+                                for k_23, v_24 in r_19, r_20, r_21 do
                                     local find_25 = string.find
                                     find_25 = find_25(string.lower(v_24.Name), "barrage")
                                     if find_25 then
@@ -9296,7 +9348,7 @@ _L.fn_410 = function(arg1, arg2, arg3, arg4)
         local v_8 = arg4[i_6]
         if v_8 and type(v_8) == "table" then
             local r_9, r_10, r_11 = ipairs(v_8)
-            for k_12, v_13 in r_9 do
+            for k_12, v_13 in r_9, r_10, r_11 do
                 if type(v_13) ~= "table" or (not v_13[2].coliseum or _L.coliseumenabled_372) and (_L.v_400 or not v_13[2].m1) then
                     local v_14 = type(v_13) ~= "table" and v_13 or v_13[1]
                     if _L.fn_403(v_14) then
@@ -9418,7 +9470,7 @@ end
 handleproj = function(arg1)
     if _L._G_367 and typeof(arg1) == "Instance" and arg1.Parent and block_projectiles and type(block_projectiles) == "table" then
         local r_1, r_2, r_3 = ipairs(block_projectiles)
-        for k_4, v_5 in r_1 do
+        for k_4, v_5 in r_1, r_2, r_3 do
             if arg1.Name and arg1.Name:find(v_5[1]) then
                 local v_8 = v_5[2] == nil and arg1 or arg1[v_5[2]]
                 local v_9 = v_5[4] or (function()
@@ -9469,7 +9521,7 @@ end
 checkSpecial = function(arg1)
     if _L._G_367 and typeof(arg1) == "Instance" and arg1.Parent and _L.block_SPECIAL_388 and type(_L.block_SPECIAL_388) == "table" then
         local r_1, r_2, r_3 = ipairs(_L.block_SPECIAL_388)
-        for k_4, v_5 in r_1 do
+        for k_4, v_5 in r_1, r_2, r_3 do
             if arg1.Name and arg1.Name:find(v_5[1]) and v_5[2](arg1) then
                 return
             end
@@ -9486,20 +9538,20 @@ handleChildAdded = function(arg1)
     end
     v_1 = block_projectiles
     local v_2
-    if v_1 and v_1 == "table" then
+    if type(v_1) == "table" then
         v_1 = ipairs
         local r_3, r_4, r_5 = v_1(block_projectiles)
-        for k_6, v_7 in r_3 do
+        for k_6, v_7 in r_3, r_4, r_5 do
             if arg1.Parent and arg1.Name and arg1.Name:find(v_7[1]) then
                 return handleproj(arg1)
             end
         end
     end
     v_1 = _L.block_SPECIAL_388
-    if v_1 and v_1 == "table" then
+    if type(v_1) == "table" then
         v_1 = ipairs
         local r_8, r_9, r_10 = v_1(_L.block_SPECIAL_388)
-        for k_11, v_12 in r_8 do
+        for k_11, v_12 in r_8, r_9, r_10 do
             if arg1.Parent and arg1.Name and arg1.Name:find(v_12[1]) then
                 return checkSpecial(arg1)
             end
@@ -9515,7 +9567,7 @@ workspace.DescendantAdded:Connect(function(arg1)
     end
     if _L.block_objects_387 and type(_L.block_objects_387) == "table" then
         local r_1, r_2, r_3 = ipairs(_L.block_objects_387)
-        for k_4, v_5 in r_1 do
+        for k_4, v_5 in r_1, r_2, r_3 do
             local Character_6 = game.Players.LocalPlayer.Character
             local v_8 = Character_6 and (Character_6.PrimaryPart or Character_6:FindFirstChild("HumanoidRootPart"))
             if v_8 and arg1:IsA("BasePart") and v_5[1] == arg1.Name and (v_5[2] == "any" or v_5[2] == arg1.Parent) and (v_8.Position - arg1.Position).Magnitude < v_5[3] then
@@ -9608,9 +9660,8 @@ _L.fn_416 = function(arg1, arg2)
     end
     local fxSeen_7 = _L.tbl_366.fxSeen
     fxSeen_7[v_4] = tick()
-    fxSeen_7 = _L.fn_392
-    fxSeen_7 = fxSeen_7()
-    if fxSeen_7 or fxSeen_7 or tick() < fxSeen_7 then
+    fxSeen_7 = _L.fn_392()
+    if fxSeen_7 or _L.blockactions_376 or tick() < (_L.blockprocsuntil_374 or 0) then
         return
     end
     _L.lastboi_378 = v_4
@@ -9666,11 +9717,11 @@ _L.fn_421 = function(arg1, arg2)
     end
     _L.tbl_419[arg2] = true
     task_27.wait(0.1)
-    arg2.AnimationPlayed:Connect(function(arg1)
+    arg2.AnimationPlayed:Connect(function(animTrack_1)
         local v_1 = arg1.PrimaryPart or arg1:FindFirstChild("HumanoidRootPart") or arg1:FindFirstChild("UpperTorso") or arg1:FindFirstChild("Torso")
         if v_1 and _L.fn_417 then
             local v_2 = _L.fn_417
-            local v_3 = arg1
+            local v_3 = animTrack_1
             local v_4 = v_1
             v_2(v_3, v_4, _L.fn_418(arg1))
         end
@@ -9698,24 +9749,24 @@ _L.fn_424 = function(arg1)
     if not arg1 then
         return
     end
-    arg1.DescendantAdded:Connect(function(arg1)
-        if arg1:IsA("Sound") then
-            _L.fn_420(arg1, arg1)
-        elseif arg1:IsA("Model") and arg1.Name == "StandMorph" then
+    arg1.DescendantAdded:Connect(function(desc_1)
+        if desc_1:IsA("Sound") then
+            _L.fn_420(arg1, desc_1)
+        elseif desc_1:IsA("Model") and desc_1.Name == "StandMorph" then
             task_27.wait(0.15)
-            arg1.DescendantAdded:Connect(function(arg1)
-                if arg1:IsA("Sound") then
-                    _L.fn_420(arg1, arg1)
-                elseif arg1:IsA("Animator") then
-                    _L.fn_421(arg1, arg1)
+            desc_1.DescendantAdded:Connect(function(smDesc_1)
+                if smDesc_1:IsA("Sound") then
+                    _L.fn_420(arg1, smDesc_1)
+                elseif smDesc_1:IsA("Animator") then
+                    _L.fn_421(arg1, smDesc_1)
                 end
             end)
             local v_1 = _L.fn_422(arg1)
             if v_1 then
                 _L.fn_421(arg1, v_1)
             end
-        elseif arg1:IsA("Animator") then
-            _L.fn_421(arg1, arg1)
+        elseif desc_1:IsA("Animator") then
+            _L.fn_421(arg1, desc_1)
         end
     end)
     local res_1 = arg1:FindFirstChildOfClass("Humanoid")
@@ -9728,11 +9779,11 @@ _L.fn_424 = function(arg1)
     local res_3 = arg1:FindFirstChild("StandMorph")
     if res_3 then
         task_27.wait(0.15)
-        res_3.DescendantAdded:Connect(function(arg1)
-            if arg1:IsA("Sound") then
-                _L.fn_420(arg1, arg1)
-            elseif arg1:IsA("Animator") then
-                _L.fn_421(arg1, arg1)
+        res_3.DescendantAdded:Connect(function(smDesc_1)
+            if smDesc_1:IsA("Sound") then
+                _L.fn_420(arg1, smDesc_1)
+            elseif smDesc_1:IsA("Animator") then
+                _L.fn_421(arg1, smDesc_1)
             end
         end)
         local v_4 = _L.fn_422(arg1)
@@ -9761,7 +9812,7 @@ _L.fn_429 = function(arg1)
         end
     end)
 end
-for k_430, v_431 in _L.r_426 do
+for k_430, v_431 in _L.r_426, _L.r_427, _L.r_428 do
     _L.fn_429(v_431)
 end
 _L.r_426 = game
@@ -9849,12 +9900,12 @@ _L.r_428.Callback = function(arg1)
     if type(arg1) == "table" then
         if arg1[1] ~= nil then
             local r_2, r_3, r_4 = ipairs(arg1)
-            for k_5, v_6 in r_2 do
+            for k_5, v_6 in r_2, r_3, r_4 do
                 tbl_1[v_6] = true
             end
         else
             local r_7, r_8, r_9 = pairs(arg1)
-            for k_10, v_11 in r_7 do
+            for k_10, v_11 in r_7, r_8, r_9 do
                 if v_11 == true then
                     tbl_1[k_10] = true
                 end
@@ -9920,7 +9971,7 @@ _L.v_436 = 1000
 _L.v_437 = 5000
 _L.v_438 = nil
 _L.v_439 = nil
-if getgenv()._YBA_bypassSuccess ~= true then
+if _L._env()._YBA_bypassSuccess ~= true then
     _L.res_435:Header({
         Text = "Unavailable: teleport bypass does not work on this executor",
         AutoLocalize = false
@@ -9936,7 +9987,7 @@ else
             local res_1 = arg1:Clone()
             local ipairs_2 = ipairs
             local r_3, r_4, r_5 = ipairs_2(res_1:GetDescendants())
-            for k_6, v_7 in r_3 do
+            for k_6, v_7 in r_3, r_4, r_5 do
                 if v_7:IsA("BaseScript") or v_7:IsA("Sound") then
                     v_7:Destroy()
                 elseif v_7:IsA("BasePart") then
@@ -9963,7 +10014,7 @@ else
     local fn_442 = function(arg1, arg2)
         local ipairs_1 = ipairs
         local r_2, r_3, r_4 = ipairs_1(arg1:GetDescendants())
-        for k_5, v_6 in r_2 do
+        for k_5, v_6 in r_2, r_3, r_4 do
             if v_6:IsA("BasePart") or v_6:IsA("Decal") then
                 pcall(function()
                     v_6.LocalTransparencyModifier = arg2 and 1 or 0
@@ -10066,15 +10117,15 @@ else
     local fn_445 = function(arg1)
         local ipairs_1 = ipairs
         local r_2, r_3, r_4 = ipairs_1(arg1:GetDescendants())
-        for k_5, v_6 in r_2 do
+        for k_5, v_6 in r_2, r_3, r_4 do
             if v_6:IsA("Animator") then
                 fn_444(arg1, v_6)
             end
         end
         r_2 = arg1.DescendantAdded
-        r_4 = function(arg1)
-            if arg1:IsA("Animator") then
-                fn_444(arg1, arg1)
+        r_4 = function(desc_1)
+            if desc_1:IsA("Animator") then
+                fn_444(arg1, desc_1)
             end
         end
         r_2:Connect(r_4)
@@ -10114,7 +10165,7 @@ blockBotSec:Button({
         _L.tbl_423 = {}
         local pairs_1 = pairs
         local r_2, r_3, r_4 = pairs_1(workspace.Living:GetChildren())
-        for k_5, v_6 in r_2 do
+        for k_5, v_6 in r_2, r_3, r_4 do
             local res_7 = game.Players:FindFirstChild(v_6.Name)
             if res_7 then
                 task_27.spawn(function()
@@ -10176,14 +10227,14 @@ _L.fn_452 = function(arg1)
     return string.format("%02d:%02d:%02d", v_1, v_2, math.floor(arg1 % 60))
 end
 _L.fn_453 = function(arg1)
-    local webhook_2 = getgenv().webhook
+    local webhook_2 = _L._env().webhook
     if not webhook_2 or webhook_2 == "" then
         return
     end
     local res_3 = res_39:JSONEncode(arg1)
     pcall(function()
-        local v_1 = syn and syn.request or http_request or request or http.request
-        if v_1 then
+        local v_1 = _L._getHttpReq()
+        if type(v_1) == "function" then
             v_1({
                 Url = webhook_2,
                 Method = "POST",
@@ -10315,12 +10366,12 @@ _L.fn_457 = function()
     local v_1 = _L.v_454
     local v_2 = _L.fn_201
     local v_3 = _L.fn_202
-    getgenv().waitUntilCollect = 0.5
-    getgenv().sortOrder = "Asc"
-    getgenv().lessPing = false
-    getgenv().autoRequiem = true
-    getgenv().NPCTimeOut = 15
-    getgenv().HamonCharge = 90
+    _L._env().waitUntilCollect = 0.5
+    _L._env().sortOrder = "Asc"
+    _L._env().lessPing = false
+    _L._env().autoRequiem = true
+    _L._env().NPCTimeOut = 15
+    _L._env().HamonCharge = 90
     local fn_4 = function()
         return _L.v_448 and _L.v_454 == v_1
     end
@@ -10393,13 +10444,14 @@ _L.fn_457 = function()
         _L.v_448 = false
         autoPrestigeRunning = false
         v_64("AP", false)
-        if type(prevAutoPrestigeEnv) == "table" then
-            local r_17, r_18, r_19 = pairs(prevAutoPrestigeEnv)
-            for k_20, v_21 in r_17 do
-                getgenv()[k_20] = v_21
+        local _prevEnv = _L._env().AutoPrestigeEnvBackup
+        if type(_prevEnv) == "table" then
+            local r_17, r_18, r_19 = pairs(_prevEnv)
+            for k_20, v_21 in r_17, r_18, r_19 do
+                _L._env()[k_20] = v_21
             end
         end
-        getgenv().AutoPrestigeEnvBackup = nil
+        _L._env().AutoPrestigeEnvBackup = nil
         if _L.v_272 and _L.v_272() then
             return
         end
@@ -10423,6 +10475,9 @@ _L.fn_457 = function()
     end)
     local tbl_22 = {}
     if not pcall(function()
+        if type(readfile) ~= "function" or (type(isfile) == "function" and not isfile("AutoPres3_" .. LocalPlayer_6.Name .. ".txt")) then
+            error("no saved pres3")
+        end
         local JSONDecode_1 = game:GetService("HttpService").JSONDecode
         local res_2 = game:GetService("HttpService")
         JSONDecode_1 = JSONDecode_1(res_2, readfile("AutoPres3_" .. LocalPlayer_6.Name .. ".txt"))
@@ -10434,15 +10489,17 @@ _L.fn_457 = function()
             Level = LocalPlayer_6.PlayerStats.Level.Value
         }
         pcall(function()
-            local writefile_1 = writefile
-            local v_2 = "AutoPres3_" .. LocalPlayer_6.Name .. ".txt"
-            writefile_1(v_2, game:GetService("HttpService"):JSONEncode(tbl_22))
+            if type(writefile) == "function" then
+                local writefile_1 = writefile
+                local v_2 = "AutoPres3_" .. LocalPlayer_6.Name .. ".txt"
+                writefile_1(v_2, game:GetService("HttpService"):JSONEncode(tbl_22))
+            end
         end)
     end
     local v_23 = tick()
     local v_24 = 0
     local fn_25 = function()
-        if not getgenv()._YBA_directTP then
+        if not _L._env()._YBA_directTP then
             return
         end
         local v_1 = tick()
@@ -10457,7 +10514,7 @@ _L.fn_457 = function()
         if not arg1 or not arg2 then
             return
         end
-        if getgenv()._YBA_directTP then
+        if _L._env()._YBA_directTP then
             fn_25()
             arg1.CFrame = arg2
             arg1.AssemblyLinearVelocity = Vector3.zero
@@ -10507,8 +10564,9 @@ _L.fn_457 = function()
     local fn_28 = function()
         local Character_1 = LocalPlayer_6.Character
         local v_3 = Character_1 and Character_1:FindFirstChild("HumanoidRootPart")
-        if v_3 and standFarmPosition and 60 < (v_3.Position - standFarmPosition.Position).Magnitude then
-            fn_27(v_3, standFarmPosition)
+        local _sfPos = _L.tbl_673 and _L.tbl_673.standFarmPosition
+        if v_3 and _sfPos and 60 < (v_3.Position - _sfPos.Position).Magnitude then
+            fn_27(v_3, _sfPos)
         end
     end
     local v_29 = nil
@@ -10625,14 +10683,14 @@ _L.fn_457 = function()
             "Stand Barrage",
             "Stand Barrage Finisher"
         })
-        for k_4, v_5 in r_1 do
+        for k_4, v_5 in r_1, r_2, r_3 do
             pcall(function()
                 fn_15("LearnSkill", { Skill = v_5, SkillTreeType = "Stand" })
             end)
         end
     end
     v_29 = function(arg1, arg2)
-        local farmItemByName_1 = (getgenv()._YBA_Exports or {}).farmItemByName
+        local farmItemByName_1 = (_L._env()._YBA_Exports or {}).farmItemByName
         if not farmItemByName_1 then
             warn("[Auto Prestige] farmItemByName not found in _YBA_Exports")
             return false
@@ -10675,7 +10733,7 @@ _L.fn_457 = function()
     end
     local tbl_36 = {}
     local fn_37 = function(arg1, arg2, arg3)
-        if getgenv then
+        if true then
             local PlayerGui_1 = LocalPlayer_6.PlayerGui
             local v_2 = PlayerGui_1 and PlayerGui_1:FindFirstChild("DialogueGui")
             local v_4 = v_2 and (v_2:FindFirstChild("Frame") or v_2:FindFirstChildWhichIsA("Frame"))
@@ -10683,7 +10741,7 @@ _L.fn_457 = function()
                 return false
             end
         end
-        if getgenv then
+        if true then
             _L.v_180(true)
         end
         if not arg2 then
@@ -10744,10 +10802,10 @@ _L.fn_457 = function()
         end
         local v_20 = nil
         local res_21 = workspace:FindFirstChild("Living")
-        if v_9 and (v_9.Parent and (v_9:IsDescendantOf(workspace) and (res_10 and (v_9:IsDescendantOf(res_10) and not v_11 and workspace:FindFirstChild("Dialogues") and not v_11 or not v_9:IsDescendantOf(res_10) and not v_12 and workspace:FindFirstChild("Dialogues") and not v_12) or not res_10 and not v_13 and workspace:FindFirstChild("Dialogues") and not v_13) or not v_9:IsDescendantOf(workspace) and not v_14 and workspace:FindFirstChild("Dialogues") and not v_14) or not v_9.Parent and not v_15 and workspace:FindFirstChild("Dialogues") and not v_15) or not v_9 and not v_17 and workspace:FindFirstChild("Dialogues") and not v_17 then
+        if not (v_9 and v_9.Parent and v_9:IsDescendantOf(workspace)) and workspace:FindFirstChild("Dialogues") then
             local ipairs_22 = ipairs
             local r_23, r_24, r_25 = ipairs_22(workspace.Dialogues:GetChildren())
-            for k_26, v_27 in r_23 do
+            for k_26, v_27 in r_23, r_24, r_25 do
                 if fn_19(v_27.Name, arg1) then
                     v_20 = v_27
                     break
@@ -10762,11 +10820,11 @@ _L.fn_457 = function()
             res_29 = ipairs
             v_30 = tbl_31
             local r_32, r_33, r_34 = res_29(v_30)
-            for k_35, v_36 in r_32 do
+            for k_35, v_36 in r_32, r_33, r_34 do
                 if v_36 and not v_20 then
                     local ipairs_37 = ipairs
                     local r_38, r_39, r_40 = ipairs_37(v_36:GetChildren())
-                    for k_41, v_42 in r_38 do
+                    for k_41, v_42 in r_38, r_39, r_40 do
                         if v_42:IsA("Model") and not res_34:GetPlayerFromCharacter(v_42) and fn_19(v_42.Name, arg1) then
                             v_20 = v_42
                             break
@@ -10778,7 +10836,7 @@ _L.fn_457 = function()
         if not v_20 then
             local warn_43 = warn
             warn_43("[Auto Prestige] NPC not found: " .. tostring(arg1))
-            warn_43 = getgenv
+            warn_43 = _L._env
             if warn_43 then
                 warn_43 = _L.v_180
                 warn_43(false)
@@ -10793,7 +10851,7 @@ _L.fn_457 = function()
             v_44 = v_20:FindFirstChildOfClass("BasePart")
         end
         if not v_44 then
-            if getgenv then
+            if true then
                 _L.v_180(false)
             end
             return false
@@ -10833,14 +10891,14 @@ _L.fn_457 = function()
             local ipairs_1 = ipairs
             local r_2, r_3, r_4 = ipairs_1(arg1:GetChildren())
             local tbl_5 = {}
-            for k_6, v_7 in r_2 do
+            for k_6, v_7 in r_2, r_3, r_4 do
                 if v_7:IsA("GuiObject") and v_7.Visible and v_7.Name ~= "UIListLayout" and v_7.Name ~= "UIPadding" and v_7.Name ~= "UIGridLayout" then
                     local v_15 = v_7:FindFirstChildWhichIsA("TextButton", true) or v_7:FindFirstChildWhichIsA("GuiButton", true) or v_7:IsA("GuiButton") and v_7
                     local v_16 = ""
                     if v_15 and (v_15:IsA("TextButton") and (v_15.Text and (v_15.Text == "" and v_16 == "" or v_15.Text ~= "" and v_16 == "") or not v_15.Text and v_16 == "") or not v_15:IsA("TextButton") and v_16 == "") or not v_15 and v_16 == "" then
                         local ipairs_17 = ipairs
                         local r_18, r_19, r_20 = ipairs_17(v_7:GetDescendants())
-                        for k_21, v_22 in r_18 do
+                        for k_21, v_22 in r_18, r_19, r_20 do
                             if (v_22:IsA("TextLabel") or v_22:IsA("TextButton")) and v_22.Text and v_22.Text ~= "" then
                                 v_16 = v_22.Text
                                 break
@@ -10872,7 +10930,7 @@ _L.fn_457 = function()
                 r_3 = ipairs
                 r_4 = tbl_5
                 local r_27, r_28, r_29 = r_3(r_4)
-                for k_30, v_31 in r_27 do
+                for k_30, v_31 in r_27, r_28, r_29 do
                     if v_31.text:find(r_2, 1, true) and (not v_5 or not v_31.text:find("four") and not v_31.text:find("4")) then
                         return v_31.btn
                     end
@@ -10884,7 +10942,7 @@ _L.fn_457 = function()
                 r_3 = ipairs
                 r_4 = tbl_5
                 local r_32, r_33, r_34 = r_3(r_4)
-                for k_35, v_36 in r_32 do
+                for k_35, v_36 in r_32, r_33, r_34 do
                     if not v_36.text:find("four") and not v_36.text:find("4") then
                         table.insert(r_2, v_36)
                     end
@@ -10894,7 +10952,7 @@ _L.fn_457 = function()
                     r_32 = ipairs
                     r_33 = r_2
                     r_32, r_33, r_34 = r_32(r_33)
-                    for k_37, v_38 in r_32 do
+                    for k_37, v_38 in r_32, r_33, r_34 do
                         if v_38.text:find("recruit") or v_38.text:find("on it") or v_38.text:find("i'm on it") then
                             return v_38.btn
                         end
@@ -10902,7 +10960,7 @@ _L.fn_457 = function()
                     r_32 = ipairs
                     r_33 = r_2
                     r_32, r_33, r_34 = r_32(r_33)
-                    for k_39, v_40 in r_32 do
+                    for k_39, v_40 in r_32, r_33, r_34 do
                         if v_40.text:find("know") or v_40.text:find("idea") or v_40.text:find("five") or v_40.text:find("не знаю") or v_40.text:find("21") then
                             return v_40.btn
                         end
@@ -10910,7 +10968,7 @@ _L.fn_457 = function()
                     r_32 = ipairs
                     r_33 = r_2
                     r_32, r_33, r_34 = r_32(r_33)
-                    for k_41, v_42 in r_32 do
+                    for k_41, v_42 in r_32, r_33, r_34 do
                         if v_42.text ~= "..." and v_42.text ~= "" then
                             return v_42.btn
                         end
@@ -10973,9 +11031,9 @@ _L.fn_457 = function()
             r_3 = ipairs
             r_4 = r_2
             local r_43, r_44, r_45 = r_3(r_4)
-            for k_46, v_47 in r_43 do
+            for k_46, v_47 in r_43, r_44, r_45 do
                 local r_48, r_49, r_50 = ipairs(tbl_5)
-                for k_51, v_52 in r_48 do
+                for k_51, v_52 in r_48, r_49, r_50 do
                     if v_52.text:find(v_47, 1, true) then
                         return v_52.btn
                     end
@@ -11005,13 +11063,13 @@ _L.fn_457 = function()
             r_44 = {}
             r_45 = ipairs
             local r_53, r_54, r_55 = r_45(tbl_5)
-            for k_56, v_57 in r_53 do
+            for k_56, v_57 in r_53, r_54, r_55 do
                 local v_58 = false
                 if v_57.text == "no" then
                     v_58 = true
                 else
                     local r_59, r_60, r_61 = ipairs(r_43)
-                    for k_62, v_63 in r_59 do
+                    for k_62, v_63 in r_59, r_60, r_61 do
                         if v_57.text:find(v_63, 1, true) then
                             v_58 = true
                             break
@@ -11027,7 +11085,7 @@ _L.fn_457 = function()
             r_54 = ipairs
             r_55 = r_53
             local r_64, r_65, r_66 = r_54(r_55)
-            for k_67, v_68 in r_64 do
+            for k_67, v_68 in r_64, r_65, r_66 do
                 if v_68.text ~= "..." and v_68.text ~= "" then
                     return v_68.btn
                 end
@@ -11035,7 +11093,7 @@ _L.fn_457 = function()
             r_64 = ipairs
             r_65 = r_53
             r_64, r_65, r_66 = r_64(r_65)
-            for k_69, v_70 in r_64 do
+            for k_69, v_70 in r_64, r_65, r_66 do
                 local name_71 = v_70.name
                 if name_71 == "Option" .. tostring(arg2) or name_71 == "Option1" then
                     name_71 = v_70.btn
@@ -11066,7 +11124,7 @@ _L.fn_457 = function()
                     if res_5 then
                         local ipairs_7 = ipairs
                         local r_8, r_9, r_10 = ipairs_7(res_5:GetDescendants())
-                        for k_11, v_12 in r_8 do
+                        for k_11, v_12 in r_8, r_9, r_10 do
                             if v_12:IsA("TextLabel") and v_12.Text ~= "" then
                                 v_6 = v_6 .. " " .. v_12.Text
                             end
@@ -11188,7 +11246,7 @@ _L.fn_457 = function()
                     })[v_4]
                     if v_5 then
                         local r_6, r_7, r_8 = ipairs(v_5)
-                        for k_9, v_10 in r_6 do
+                        for k_9, v_10 in r_6, r_7, r_8 do
                             local FireServer_11 = v_2.FireServer
                             local v_12 = v_2
                             FireServer_11(v_12, "EndDialogue", { NPC = "Storyline #" .. tostring(v_4), Dialogue = v_10, Option = "Option1" })
@@ -11202,7 +11260,7 @@ _L.fn_457 = function()
             end)
         end
         task_27.wait(0.03)
-        if getgenv then
+        if true then
             _L.v_180(false)
         end
         if v_56 then
@@ -11224,7 +11282,7 @@ _L.fn_457 = function()
                 return false
             end
         end
-        local _YBA_Exports_7 = getgenv()._YBA_Exports
+        local _YBA_Exports_7 = _L._env()._YBA_Exports
         if _YBA_Exports_7 and _YBA_Exports_7.isCandyItem then
             local r_8, r_9 = pcall(function()
                 return _YBA_Exports_7.isCandyItem(arg1) or _YBA_Exports_7.isCandyItem(v_2)
@@ -11289,7 +11347,7 @@ _L.fn_457 = function()
                 return false
             end
         end
-        local _YBA_Exports_8 = getgenv()._YBA_Exports
+        local _YBA_Exports_8 = _L._env()._YBA_Exports
         if _YBA_Exports_8 and _YBA_Exports_8.isCandyItem then
             local r_9, r_10 = pcall(function()
                 return _YBA_Exports_8.isCandyItem(arg1) or _YBA_Exports_8.isCandyItem(v_1)
@@ -11306,7 +11364,7 @@ _L.fn_457 = function()
                 return true
             end
         end
-        local _YBA_Exports_14 = getgenv()._YBA_Exports
+        local _YBA_Exports_14 = _L._env()._YBA_Exports
         if _YBA_Exports_14 and _YBA_Exports_14.sellItem then
             local r_15, r_16 = pcall(function()
                 return _YBA_Exports_14.sellItem(arg1, true)
@@ -11355,7 +11413,7 @@ _L.fn_457 = function()
         if res_4 then
             local ipairs_8 = ipairs
             local r_9, r_10, r_11 = ipairs_8(res_4:GetChildren())
-            for k_12, v_13 in r_9 do
+            for k_12, v_13 in r_9, r_10, r_11 do
                 if not fn_4() then
                     break
                 end
@@ -11365,7 +11423,7 @@ _L.fn_457 = function()
         if Character_5 then
             local ipairs_14 = ipairs
             local r_15, r_16, r_17 = ipairs_14(Character_5:GetChildren())
-            for k_18, v_19 in r_15 do
+            for k_18, v_19 in r_15, r_16, r_17 do
                 if not fn_4() then
                     break
                 end
@@ -11391,7 +11449,7 @@ _L.fn_457 = function()
             local v_6 = fn_37(arg1, arg2, arg3)
             local v_8 = tostring(LocalPlayer_6.PlayerStats.Quest.Value or "")
             if v_6 or v_1 ~= "" and v_8 ~= "" and v_8 ~= v_1 then
-                if getgenv then
+                if true then
                     _L.v_180(false)
                 end
                 return true
@@ -11406,7 +11464,7 @@ _L.fn_457 = function()
                 v_9(0.2)
             end
         end
-        v_2 = getgenv
+        v_2 = _L._env
         if v_2 then
             v_2 = _L.v_180
             v_3 = false
@@ -11443,7 +11501,7 @@ _L.fn_457 = function()
         end
         v_2 = _G
         v_2 = v_2.YBAItemFarm
-        local v_3 = getgenv()._YBA_Exports or {}
+        local v_3 = _L._env()._YBA_Exports or {}
         local v_4 = v_3.collectSingleItemNormal or v_2 and v_2.collectSingleItemNormal
         local v_5 = v_3.findNearestItem or v_2 and v_2.findNearestItem
         local v_6 = tick() + 240
@@ -11483,7 +11541,7 @@ _L.fn_457 = function()
                     if v_1 then
                         local ipairs_2 = ipairs
                         local r_3, r_4, r_5 = ipairs_2(v_1:GetChildren())
-                        for k_6, v_7 in r_3 do
+                        for k_6, v_7 in r_3, r_4, r_5 do
                             if v_7:IsA("Model") and (v_7.PrimaryPart or v_7:FindFirstChildWhichIsA("BasePart")) then
                                 v_10 = v_7
                                 break
@@ -11579,11 +11637,11 @@ _L.fn_457 = function()
             end
             return true
         end
-        local v_2 = false
-        local v_3 = false
-        local v_4 = 0
-        local v_5 = 0
-        local v_6 = 0
+        local specBusy_2 = false
+        local atkBusy_3 = false
+        local lastM2_4 = 0
+        local lastM1_5 = 0
+        local lastSpec_6 = 0
         local tbl_7 = {
             ["Star Platinum"] = { "Stand Barrage", "Ora Kicks" },
             ["Star Platinum: The World"] = { "Stand Barrage", "Ora Kicks", "Skull Crusher" },
@@ -11629,10 +11687,10 @@ _L.fn_457 = function()
                 return
             end
             pcall(function()
-                local v_1 = LocalPlayer_6.Character and LocalPlayer_6.Character:FindFirstChildOfClass("Humanoid")
-                local v_2 = LocalPlayer_6.Character and LocalPlayer_6.Character:FindFirstChildOfClass("Tool")
-                if v_1 and v_2 then
-                    v_1:UnequipTools()
+                local hum_1 = LocalPlayer_6.Character and LocalPlayer_6.Character:FindFirstChildOfClass("Humanoid")
+                local tool_2 = LocalPlayer_6.Character and LocalPlayer_6.Character:FindFirstChildOfClass("Tool")
+                if hum_1 and tool_2 then
+                    hum_1:UnequipTools()
                 end
             end)
             pcall(function()
@@ -11648,71 +11706,65 @@ _L.fn_457 = function()
             if not Character_1 then
                 return
             end
-            local v_2 = Character_1:FindFirstChild("RemoteFunction") or v_11
-            local v_3 = Character_1:FindFirstChild("RemoteEvent") or v_12
-            if not v_2 then
+            local rf_2 = Character_1:FindFirstChild("RemoteFunction") or v_11
+            local re_3 = Character_1:FindFirstChild("RemoteEvent") or v_12
+            if not rf_2 then
                 return
             end
-            local v_4 = tick()
-            local fn_5 = function(arg1, arg2, arg3)
+            local now_4 = tick()
+            local fn_5 = function(moveName_1, moveArg_2, isSpec_3)
                 if not fn_4() or not fn_1(arg1) then
                     return false
                 end
-                if arg3 then
-                    if v_2 then
+                if isSpec_3 then
+                    if specBusy_2 then
                         return false
                     end
-                    v_2 = true
+                    specBusy_2 = true
                 else
-                    if v_3 then
+                    if atkBusy_3 then
                         return false
                     end
-                    v_3 = true
+                    atkBusy_3 = true
                 end
                 task_27.spawn(function()
                     pcall(function()
-                        v_2:InvokeServer(arg1, arg2)
+                        rf_2:InvokeServer(moveName_1, moveArg_2)
                     end)
-                    if arg3 then
-                        v_2 = false
+                    if isSpec_3 then
+                        specBusy_2 = false
                     else
-                        v_3 = false
+                        atkBusy_3 = false
                     end
                 end)
                 return true
             end
             if game:GetService("CollectionService"):HasTag(arg1, "Blocking") then
-                if 0.45 <= v_4 - v_4 then
-                    v_4 = v_4
-                    if v_3 then
+                if 0.45 <= now_4 - lastM2_4 then
+                    lastM2_4 = now_4
+                    if re_3 then
                         pcall(function()
-                            v_3:FireServer("InputBegan", { Input = Enum.KeyCode.R })
+                            re_3:FireServer("InputBegan", { Input = Enum.KeyCode.R })
                         end)
                     end
                     fn_5("Attack", "m2")
                 end
             else
-                local v_6 = v_4 - v_5
-                local tonumber_7 = tonumber
-                tonumber_7 = tonumber_7(getgenv().AutoPrestigeM1Delay)
-                if tonumber_7 and tonumber_7 <= v_6 and v_6 or not tonumber_7 and tonumber_7 <= v_6 and v_6 then
-                    v_5 = v_4
+                local m1Elapsed_6 = now_4 - lastM1_5
+                local tonumber_7 = tonumber(_L._env().AutoPrestigeM1Delay) or 0.12
+                if tonumber_7 <= m1Elapsed_6 then
+                    lastM1_5 = now_4
+                    fn_5("Attack", "m1")
                 end
-                v_6 = v_6
-                v_6 = v_4 - v_6
-                if 0.6 <= v_6 and v_6 ~= false and v_6 ~= "None" then
-                    v_6 = v_4
-                    v_6 = tbl_7
-                    tonumber_7 = LocalPlayer_6
-                    tonumber_7 = tonumber_7.PlayerStats
-                    tonumber_7 = tonumber_7.Stand
-                    tonumber_7 = tonumber_7.Value
-                    v_6 = v_6[tonumber_7]
-                    if v_6 then
-                        tonumber_7 = ipairs
-                        local r_8, r_9, r_10 = tonumber_7(v_6)
-                        for k_11, v_12 in r_8 do
-                            if v_2 then
+                local specElapsed_6 = now_4 - lastSpec_6
+                if 0.6 <= specElapsed_6 then
+                    local curStand = LocalPlayer_6.PlayerStats.Stand.Value
+                    local moveList = curStand ~= "None" and tbl_7[curStand]
+                    if moveList then
+                        lastSpec_6 = now_4
+                        local r_8, r_9, r_10 = ipairs(moveList)
+                        for k_11, v_12 in r_8, r_9, r_10 do
+                            if specBusy_2 then
                                 break
                             end
                             fn_5("SpecialMove", { Skill = v_12 }, true)
@@ -11724,19 +11776,19 @@ _L.fn_457 = function()
             if 1 <= v_13 - v_8 and (LocalPlayer_6.PlayerStats.Spec.Value:lower():find("hamon") ~= nil or Character_1:FindFirstChild("Hamon") ~= nil) then
                 if Character_1:FindFirstChild("Hamon") then
                     local Value_14 = Character_1.Hamon.Value
-                    if Value_14 < (getgenv().HamonCharge and getgenv().HamonCharge * 10 or 90) then
+                    if Value_14 < (_L._env().HamonCharge and _L._env().HamonCharge * 10 or 90) then
                         v_8 = v_13
-                        v_2:InvokeServer("ChargeHamon")
+                        rf_2:InvokeServer("ChargeHamon")
                     end
                 else
                     v_8 = v_13
-                    v_2:InvokeServer("ChargeHamon")
+                    rf_2:InvokeServer("ChargeHamon")
                 end
             end
         end
         local v_10 = (function()
             local v_1 = tick()
-            v_1 = v_1 + (getgenv().NPCTimeOut or 15)
+            v_1 = v_1 + (_L._env().NPCTimeOut or 15)
             repeat
                 v_41 = tick()
                 local v_2 = nil
@@ -11745,7 +11797,7 @@ _L.fn_457 = function()
                 if v_4 then
                     local pairs_5 = pairs
                     local r_6, r_7, r_8 = pairs_5(workspace.Living:GetChildren())
-                    for k_9, v_10 in r_6 do
+                    for k_9, v_10 in r_6, r_7, r_8 do
                         if not (tbl_42[v_10] and tick() < tbl_42[v_10]) and v_10.Name == arg1 and v_10:FindFirstChild("HumanoidRootPart") and fn_1(v_10) then
                             local Magnitude_11 = (v_4.Position - v_10.HumanoidRootPart.Position).Magnitude
                             if Magnitude_11 < huge_3 then
@@ -11830,7 +11882,7 @@ _L.fn_457 = function()
             if LocalPlayer_6.Character then
                 local ipairs_1 = ipairs
                 local r_2, r_3, r_4 = ipairs_1(LocalPlayer_6.Character:GetDescendants())
-                for k_5, v_6 in r_2 do
+                for k_5, v_6 in r_2, r_3, r_4 do
                     if v_6:IsA("BasePart") then
                         Angles_23[#Angles_23 + 1] = v_6
                     end
@@ -11854,14 +11906,14 @@ _L.fn_457 = function()
                         table.clear(Angles_23)
                     else
                         local r_1, r_2, r_3 = pairs(Angles_23)
-                        for k_4 in r_1 do
+                        for k_4 in r_1, r_2, r_3 do
                             Angles_23[k_4] = nil
                         end
                     end
                     pcall(function()
                         local ipairs_1 = ipairs
                         local r_2, r_3, r_4 = ipairs_1(LocalPlayer_6.Character:GetDescendants())
-                        for k_5, v_6 in r_2 do
+                        for k_5, v_6 in r_2, r_3, r_4 do
                             if v_6:IsA("BasePart") then
                                 Angles_23[#Angles_23 + 1] = v_6
                             end
@@ -12045,7 +12097,7 @@ _L.fn_457 = function()
         end
         local pairs_1 = pairs
         local r_2, r_3, r_4 = pairs_1(arg1:GetDescendants())
-        for k_5, v_6 in r_2 do
+        for k_5, v_6 in r_2, r_3, r_4 do
             if v_6:IsA("BasePart") and v_6.CanCollide == true then
                 v_6.CanCollide = false
             end
@@ -12059,7 +12111,9 @@ _L.fn_457 = function()
         _L.fn_249("Auto Prestige", "MAX PRESTIGE 3 LEVEL 50!")
         _L.v_448 = false
         pcall(function()
-            delfile("AutoPres3_" .. LocalPlayer_6.Name .. ".txt")
+            if type(delfile) == "function" and (type(isfile) ~= "function" or isfile("AutoPres3_" .. LocalPlayer_6.Name .. ".txt")) then
+                delfile("AutoPres3_" .. LocalPlayer_6.Name .. ".txt")
+            end
         end)
         if _L.v_272 and _L.v_272() then
             return false
@@ -12071,7 +12125,8 @@ _L.fn_457 = function()
             return false
         end
         if LocalPlayer_6.PlayerStats.Stand.Value == "None" then
-            fn_27(LocalPlayer_6.Character.HumanoidRootPart, standFarmPosition)
+            local _sfPos = _L.tbl_673 and _L.tbl_673.standFarmPosition
+            if _sfPos then fn_27(LocalPlayer_6.Character.HumanoidRootPart, _sfPos) end
             if not LocalPlayer_6.Character:GetAttribute("WorthinessLearned") then
                 sfLearnWorthiness()
                 pcall(function()
@@ -12146,7 +12201,7 @@ _L.fn_457 = function()
             if LocalPlayer_6.PlayerStats.Stand.Value ~= "None" then
                 fn_15("LearnSkill", { Skill = "Stand Summon", SkillTreeType = "Stand" })
                 local r_3, r_4, r_5 = ipairs(tbl_1)
-                for k_6, v_7 in r_3 do
+                for k_6, v_7 in r_3, r_4, r_5 do
                     fn_15("LearnSkill", { Skill = "Destructive Power " .. v_7, SkillTreeType = "Stand" })
                 end
                 r_3 = fn_15
@@ -12163,7 +12218,7 @@ _L.fn_457 = function()
                 r_3(r_4, r_5)
             end
             local r_8, r_9, r_10 = ipairs(tbl_1)
-            for k_11, v_12 in r_8 do
+            for k_11, v_12 in r_8, r_9, r_10 do
                 fn_15("LearnSkill", { Skill = "Agility " .. v_12, SkillTreeType = "Character" })
                 fn_15("LearnSkill", { Skill = "Vitality " .. v_12, SkillTreeType = "Character" })
                 fn_15("LearnSkill", { Skill = "Sturdiness " .. v_12, SkillTreeType = "Character" })
@@ -12184,7 +12239,7 @@ _L.fn_457 = function()
                 r_9 = ipairs
                 r_10 = tbl_1
                 local r_13, r_14, r_15 = r_9(r_10)
-                for k_16, v_17 in r_13 do
+                for k_16, v_17 in r_13, r_14, r_15 do
                     fn_15("LearnSkill", { Skill = "Hamon Punch " .. v_17, SkillTreeType = "Spec" })
                     fn_15("LearnSkill", { Skill = "Lung Capacity " .. v_17, SkillTreeType = "Spec" })
                     fn_15("LearnSkill", { Skill = "Breathing Technique " .. v_17, SkillTreeType = "Spec" })
@@ -12316,7 +12371,7 @@ _L.fn_457 = function()
                 end
             end
             fn_45()
-            getgenv().HamonCharge = 10
+            _L._env().HamonCharge = 10
             fn_46("Vampire", 15)
             task_27.wait(0.05)
             if 3 <= LocalPlayer_6.PlayerStats.QuestProgress.Value or LocalPlayer_6.PlayerStats.Quest.Value ~= "Take down 3 vampires" then
@@ -12388,10 +12443,11 @@ _L.fn_457 = function()
             _L.v_265.ensure()
         end
         fn_51()
-        if getgenv().autoRequiem and 25 <= LocalPlayer_6.PlayerStats.Level.Value and 1 <= LocalPlayer_6.PlayerStats.Prestige.Value and LocalPlayer_6.Backpack:FindFirstChild("Requiem Arrow") and (LocalPlayer_6.PlayerStats.Stand.Value == "King Crimson" or LocalPlayer_6.PlayerStats.Stand.Value == "Star Platinum") then
-            local v_2 = sfCheckShiny and sfCheckShiny() or "None"
+        if _L._env().autoRequiem and 25 <= LocalPlayer_6.PlayerStats.Level.Value and 1 <= LocalPlayer_6.PlayerStats.Prestige.Value and LocalPlayer_6.Backpack:FindFirstChild("Requiem Arrow") and (LocalPlayer_6.PlayerStats.Stand.Value == "King Crimson" or LocalPlayer_6.PlayerStats.Stand.Value == "Star Platinum") then
+            local v_2 = (_L.tbl_673 and _L.tbl_673.sfCheckShiny and _L.tbl_673.sfCheckShiny()) or (sfCheckShiny and sfCheckShiny()) or "None"
             if v_2 == "None" or v_2 == "" then
-                fn_27(LocalPlayer_6.Character.HumanoidRootPart, standFarmPosition)
+                local _sfPos = _L.tbl_673 and _L.tbl_673.standFarmPosition
+            if _sfPos then fn_27(LocalPlayer_6.Character.HumanoidRootPart, _sfPos) end
                 local Value_3 = LocalPlayer_6.PlayerStats.Stand.Value
                 fn_52("Requiem Arrow", "V")
                 repeat
@@ -12402,13 +12458,13 @@ _L.fn_457 = function()
         end
         local v_4 = false
         pcall(function()
-            local v_3 = LocalPlayer_6.PlayerStats and LocalPlayer_6.PlayerStats:FindFirstChild("Spec") and LocalPlayer_6.PlayerStats.Spec.Value
-            local v_4 = LocalPlayer_6.Character and LocalPlayer_6.Character:FindFirstChild("Hamon") ~= nil
-            if v_3 and v_3 ~= "None" and v_3 ~= "" or v_4 then
+            local specVal_3 = LocalPlayer_6.PlayerStats and LocalPlayer_6.PlayerStats:FindFirstChild("Spec") and LocalPlayer_6.PlayerStats.Spec.Value
+            local hasHamon_4 = LocalPlayer_6.Character and LocalPlayer_6.Character:FindFirstChild("Hamon") ~= nil
+            if specVal_3 and specVal_3 ~= "None" and specVal_3 ~= "" or hasHamon_4 then
                 v_4 = true
             end
         end)
-        if not v_4 and getgenv().autoHamon and 25 <= LocalPlayer_6.PlayerStats.Level.Value then
+        if not v_4 and _L._env().autoHamon and 25 <= LocalPlayer_6.PlayerStats.Level.Value then
             if LocalPlayer_6.PlayerStats.Money.Value < 10000 then
                 _L.fn_455("Collecting money for Hamon...")
                 fn_44(10000)
@@ -12839,7 +12895,7 @@ _L.fn_457 = function()
             v_14[14] = "Storyline #14 (Giorno)"
             v_15 = v_14
             local r_16, r_17, r_18 = ipairs(v_15)
-            for k_19, v_20 in r_16 do
+            for k_19, v_20 in r_16, r_17, r_18 do
                 if not fn_4() then
                     break
                 end
@@ -12956,7 +13012,7 @@ _L.fn_457 = function()
         task_27.wait(1)
         local pairs_1 = pairs
         local r_2, r_3, r_4 = pairs_1(arg1:GetDescendants())
-        for k_5, v_6 in r_2 do
+        for k_5, v_6 in r_2, r_3, r_4 do
             if v_6:IsA("BasePart") and v_6.CanCollide == true then
                 v_6.CanCollide = false
             end
@@ -13033,7 +13089,7 @@ toggleAutoPrestige = function(arg1)
         end) then
             return
         end
-        getgenv()._YBA_prestigeWaiting = false
+        _L._env()._YBA_prestigeWaiting = false
         _L.v_454 = _L.v_454 + 1
         v_64("AP", true)
         _L.v_448 = true
@@ -13080,12 +13136,12 @@ toggleAutoPrestige = function(arg1)
             end
         end)
     else
-        if getgenv then
-            getgenv()._YBA_prestigeWaiting = false
+        if true then
+            _L._env()._YBA_prestigeWaiting = false
         end
         _L.v_454 = _L.v_454 + 1
         _L.v_448 = false
-        local _YBA_CancelHops_7 = getgenv()._YBA_CancelHops
+        local _YBA_CancelHops_7 = _L._env()._YBA_CancelHops
         if _YBA_CancelHops_7 then
             pcall(_YBA_CancelHops_7)
         end
@@ -13105,12 +13161,12 @@ toggleAutoPrestige = function(arg1)
         end
     end
 end
-if getgenv then
-    getgenv().RAILhub_ToggleAutoPrestige = toggleAutoPrestige
+if true then
+    _L._env().RAILhub_ToggleAutoPrestige = toggleAutoPrestige
 end
 _G.toggleAutoPrestige = toggleAutoPrestige
-if getgenv then
-    getgenv()._YBA_IsPrestigeRunning = function()
+if true then
+    _L._env()._YBA_IsPrestigeRunning = function()
         return _L.v_448 == true
     end
 end
@@ -13188,7 +13244,7 @@ _L.fn_460 = function(arg1)
         return false
     end
     local r_6, r_7, r_8 = ipairs({ "Dead", "Knocked", "Downed", "Ragdolled" })
-    for k_9, v_10 in r_6 do
+    for k_9, v_10 in r_6, r_7, r_8 do
         local res_12 = Character_1:FindFirstChild(v_10)
         if res_12 and res_12:IsA("BoolValue") and res_12.Value == true then
             return false
@@ -13204,7 +13260,7 @@ _L.fn_461 = function(arg1)
     local ipairs_1 = ipairs
     local r_2, r_3, r_4 = ipairs_1(res_34:GetPlayers())
     local tbl_5 = {}
-    for k_6, v_7 in r_2 do
+    for k_6, v_7 in r_2, r_3, r_4 do
         if v_7 ~= arg1 and _L.fn_460(v_7) then
             table.insert(tbl_5, v_7)
         end
@@ -13292,7 +13348,7 @@ _L.fn_468 = function()
         v_1 = res_34
         local ipairs_2 = ipairs
         local r_3, r_4, r_5 = ipairs_2(v_1:GetPlayers())
-        for k_6, v_7 in r_3 do
+        for k_6, v_7 in r_3, r_4, r_5 do
             if v_7 ~= v_36 and v_7.Name == pvpTargetName then
                 return v_7
             end
@@ -13442,13 +13498,13 @@ _L.fn_470 = function(arg1, arg2)
                     u_3 = v_13
                     u_2 = v_12
                 end
-                if getgenv().PvPDebug and 2 < tick() - v_5 then
+                if _L._env().PvPDebug and 2 < tick() - v_5 then
                     v_5 = tick()
                     local Character_14 = v_8.Character
                     local ipairs_15 = ipairs
                     local r_16, r_17, r_18 = ipairs_15(Character_14:GetChildren())
                     local tbl_19 = {}
-                    for k_20, v_21 in r_16 do
+                    for k_20, v_21 in r_16, r_17, r_18 do
                         if v_21:IsA("ValueBase") then
                             local v_22 = #tbl_19 + 1
                             local Name_23 = v_21.Name
@@ -13608,7 +13664,7 @@ _L.tbl_474 = {}
 _L.tbl_475 = {}
 _L.v_476 = nil
 _L.v_477 = 0
-getgenv().YBA_TradeValuesLoaded = #_L.tbl_474
+_L._env().YBA_TradeValuesLoaded = #_L.tbl_474
 _L.v_476 = function(arg1)
     return _L.fn_472(arg1):lower():gsub("[^%w]", "")
 end
@@ -13626,7 +13682,7 @@ _L.fn_483 = function(arg1, arg2)
     end
     local r_3, r_4, r_5 = ipairs(r_2.items)
     local tbl_6 = {}
-    for k_7, v_8 in r_3 do
+    for k_7, v_8 in r_3, r_4, r_5 do
         if type(v_8) == "table" and type(v_8.name) == "string" then
             v_8.name = _L.fn_472(v_8.name)
             tbl_6[#tbl_6 + 1] = v_8
@@ -13658,7 +13714,7 @@ _L.fn_483 = function(arg1, arg2)
     r_4 = ipairs
     r_5 = tbl_6
     local r_9, r_10, r_11 = r_4(r_5)
-    for k_12, v_13 in r_9 do
+    for k_12, v_13 in r_9, r_10, r_11 do
         _L.tbl_474[k_12] = v_13
         local v_14 = _L.tbl_475
         v_14[_L.v_476(v_13.name)] = v_13
@@ -13667,12 +13723,12 @@ _L.fn_483 = function(arg1, arg2)
     r_9 = _L.v_477
     r_9 = r_9 + 1
     _L.v_477 = r_9
-    r_9 = getgenv
+    r_9 = _L._env
     r_9 = r_9()
     r_10 = _L.tbl_474
     r_10 = #r_10
     r_9.YBA_TradeValuesLoaded = r_10
-    r_9 = getgenv
+    r_9 = _L._env
     r_9 = r_9()
     r_9.YBA_TradeValuesUpdated = r_3
     r_9 = true
@@ -13681,7 +13737,10 @@ end
 _L.v_484 = nil
 if type(v_25) ~= "string" or #v_25 <= 10 then
     local r_485, r_486 = pcall(function()
-        return readfile("yba/values.json")
+        if type(readfile) == "function" and (type(isfile) ~= "function" or isfile("yba/values.json")) then
+            return readfile("yba/values.json")
+        end
+        return nil
     end)
     if r_485 and type(r_486) == "string" and 10 < #r_486 then
         _L.v_484 = r_486
@@ -13689,12 +13748,12 @@ if type(v_25) ~= "string" or #v_25 <= 10 then
 end
 _L.fn_483(_L.v_484, false)
 pcall(function()
-    if type(isfile) == "function" and isfile(_L.v_482) then
+    if type(isfile) == "function" and type(readfile) == "function" and isfile(_L.v_482) then
         local v_1 = _L.fn_483
         v_1(readfile(_L.v_482), true)
     end
 end)
-_L.v_484 = getgenv
+_L.v_484 = _L._env
 _L.v_484 = _L.v_484()
 _L.v_484.YBA_TradeValuesLoaded = #_L.tbl_474
 _L.v_484 = task_27.spawn
@@ -13706,13 +13765,8 @@ _L.v_484(function()
     local v_4 = 1
     for i_5 = v_2, v_3, v_4 do
         local r_6, r_7 = pcall(function()
-            local HttpGet_1 = game.HttpGet
-            local game_2 = game
-            local v_3 = _L.v_481
-            local tostring_4 = tostring
-            tostring_4 = tostring_4(os.time())
-            v_3 = v_3 .. "?t=" .. tostring_4
-            return HttpGet_1(game_2, v_3)
+            local v_3 = _L.v_481 .. "?t=" .. tostring(os.time())
+            return _L._httpGet(v_3)
         end)
         if r_6 and type(r_7) == "string" and 1000 < #r_7 then
             v_1 = r_7
@@ -13841,9 +13895,9 @@ _L.r_488, _L.r_489, _L.r_490 = pairs(_L.tbl_487)
 _L.tbl_491 = { ["deimossnake|c-moon"] = "Deimos CMOON", ["deimossnake|whitesnake"] = "Deimos WS" }
 _L.tbl_492 = { ["●●|●●●●●|●●|●"] = "●●|●●●●●|●●|● (SCP-2521) STF" }
 _L.tbl_493 = {}
-for k_494, v_495 in _L.r_488 do
+for k_494, v_495 in _L.r_488, _L.r_489, _L.r_490 do
     local r_496, r_497, r_498 = ipairs(v_495)
-    for k_499, v_500 in r_496 do
+    for k_499, v_500 in r_496, r_497, r_498 do
         _L.tbl_493[v_500] = true
     end
 end
@@ -13910,13 +13964,13 @@ _L.r_489 = function(arg1)
         v_12 = {}
     end
     local r_13, r_14, r_15 = ipairs(_L.tbl_474)
-    for k_16, v_17 in r_13 do
+    for k_16, v_17 in r_13, r_14, r_15 do
         local v_18 = _L.v_476(v_17.name)
         if v_18 == v_5 then
             return v_17
         end
         local r_19, r_20, r_21 = ipairs(v_12)
-        for k_22, v_23 in r_19 do
+        for k_22, v_23 in r_19, r_20, r_21 do
             if v_18 == v_5 .. v_23 then
                 return v_17
             end
@@ -13927,7 +13981,7 @@ _L.r_489 = function(arg1)
     r_15 = nil
     local r_24, r_25, r_26 = ipairs(_L.tbl_474)
     local v_27 = nil
-    for k_28, v_29 in r_24 do
+    for k_28, v_29 in r_24, r_25, r_26 do
         local v_30 = _L.v_476(v_29.name)
         if v_30:sub(1, #v_5) == v_5 then
             local res_32 = v_30:sub(#v_5 + 1)
@@ -13939,7 +13993,7 @@ _L.r_489 = function(arg1)
                     r_13 = v_29
                 end
                 local r_34, r_35, r_36 = ipairs(v_12)
-                for k_37, v_38 in r_34 do
+                for k_37, v_38 in r_34, r_35, r_36 do
                     if v_30:sub(-#v_38) == v_38 and (not r_15 or v_27 < v_33) then
                         v_27 = v_33
                         r_15 = v_29
@@ -13990,9 +14044,7 @@ _L.fn_504 = function(arg1)
             pcall(makefolder, "YBAValues")
         end
         local v_3 = "https://www.ybavalues.com/_next/image?url=%2Fitems%2F" .. img_1 .. "&w=128&q=75"
-        local r_4, r_5 = pcall(function()
-            return game:HttpGet(v_3)
-        end)
+        local r_4, r_5 = pcall(_L._httpGet, v_3)
         if not r_4 or type(r_5) ~= "string" or #r_5 < 100 then
             _L.tbl_502[img_1] = false
             return nil
@@ -14002,7 +14054,10 @@ _L.fn_504 = function(arg1)
             return nil
         end
     end
-    local r_6, r_7 = pcall(getcustomasset, v_2)
+    local r_6, r_7 = false, nil
+    if type(getcustomasset) == "function" then
+        r_6, r_7 = pcall(getcustomasset, v_2)
+    end
     _L.tbl_502[img_1] = r_6 and r_7 or false
     return _L.tbl_502[img_1] or nil
 end
@@ -14032,7 +14087,7 @@ _L.fn_507 = function(arg1)
         end
         local ipairs_1 = ipairs
         local r_2, r_3, r_4 = ipairs_1(arg1:GetChildren())
-        for k_5, v_6 in r_2 do
+        for k_5, v_6 in r_2, r_3, r_4 do
             local res_7 = v_6:FindFirstChild("Square")
             local v_9 = res_7 and res_7:FindFirstChild("Title")
             if v_9 and v_9:IsA("TextButton") then
@@ -14056,13 +14111,13 @@ _L.v_508 = setmetatable({}, { __mode = "k" })
 _L.fn_509 = function()
     local res_1 = game.Players.LocalPlayer:FindFirstChild("PlayerGui")
     local r_2, r_3, r_4 = ipairs({ "CosmeticTrade", "Inventory" })
-    for k_5, v_6 in r_2 do
+    for k_5, v_6 in r_2, r_3, r_4 do
         local v_7 = res_1 and res_1:FindFirstChild(v_6)
         local v_8 = v_7 and v_7:FindFirstChild("Main")
         if v_8 then
             local ipairs_9 = ipairs
             local r_10, r_11, r_12 = ipairs_9(_L.fn_507(v_8))
-            for k_13, v_14 in r_10 do
+            for k_13, v_14 in r_10, r_11, r_12 do
                 local square_15 = v_14.square
                 local res_16 = square_15:FindFirstChild("YBAValueBadge")
                 if res_16 then
@@ -14088,7 +14143,7 @@ _L.fn_509 = function()
             r_11[1] = r_12
             r_11[2] = "YBARecievingTotal"
             r_10, r_11, r_12 = r_10(r_11)
-            for k_19, v_20 in r_10 do
+            for k_19, v_20 in r_10, r_11, r_12 do
                 local res_21 = v_8:FindFirstChild(v_20)
                 if res_21 then
                     res_21:Destroy()
@@ -14201,7 +14256,7 @@ _L.fn_513 = function(arg1, arg2, arg3)
     local v_4 = 0
     if res_1 then
         local r_5, r_6, r_7 = ipairs(arg2)
-        for k_8, v_9 in r_5 do
+        for k_8, v_9 in r_5, r_6, r_7 do
             if _L.fn_506(v_9.card, res_1) then
                 v_4 = v_4 + 1
                 local v_10 = _L.r_489(v_9.title.Text)
@@ -14260,13 +14315,13 @@ _L.fn_514 = function(arg1, arg2, arg3, arg4, arg5, arg6, arg7)
 end
 _L.fn_515 = function()
     if _L.v_65 and _L.v_65("TradeHelper", true) == false then
-        if not getgenv()._YBA_TradeHelperCleared then
+        if not _L._env()._YBA_TradeHelperCleared then
             _L.fn_509()
-            getgenv()._YBA_TradeHelperCleared = true
+            _L._env()._YBA_TradeHelperCleared = true
         end
         return
     end
-    getgenv()._YBA_TradeHelperCleared = false
+    _L._env()._YBA_TradeHelperCleared = false
     local res_1 = game.Players.LocalPlayer:FindFirstChild("PlayerGui")
     local v_2 = res_1 and res_1:FindFirstChild("CosmeticTrade")
     local v_3 = res_1 and res_1:FindFirstChild("Inventory")
@@ -14282,14 +14337,14 @@ _L.fn_515 = function()
     if v_6 then
         local ipairs_10 = ipairs
         local r_11, r_12, r_13 = ipairs_10(_L.fn_507(v_4))
-        for k_14, v_15 in r_11 do
+        for k_14, v_15 in r_11, r_12, r_13 do
             tbl_8[#tbl_8 + 1] = v_15
         end
     end
     if v_7 then
         local ipairs_16 = ipairs
         local r_17, r_18, r_19 = ipairs_16(_L.fn_507(v_5))
-        for k_20, v_21 in r_17 do
+        for k_20, v_21 in r_17, r_18, r_19 do
             tbl_8[#tbl_8 + 1] = v_21
         end
     end
@@ -14299,7 +14354,7 @@ _L.fn_515 = function()
     local Y_24 = res_22.Y
     local r_25, r_26, r_27 = v_9(tbl_8)
     local v_28 = nil
-    for k_29, v_30 in r_25 do
+    for k_29, v_30 in r_25, r_26, r_27 do
         if v_30.square:IsA("GuiObject") and v_30.card.Visible then
             local AbsolutePosition_31 = v_30.square.AbsolutePosition
             local AbsoluteSize_33 = v_30.square.AbsoluteSize
@@ -14313,7 +14368,7 @@ _L.fn_515 = function()
     r_26 = ipairs
     r_27 = tbl_8
     local r_34, r_35, r_36 = r_26(r_27)
-    for k_37, v_38 in r_34 do
+    for k_37, v_38 in r_34, r_35, r_36 do
         local Text_40 = v_38.title.Text
         local v_41 = _L.v_508[v_38.square]
         if not v_41 or v_41.text ~= Text_40 or v_41.ver ~= _L.v_477 then
@@ -14335,11 +14390,11 @@ _L.fn_515 = function()
             r_25 = r_25 + 1
         end
     end
-    r_34 = getgenv
+    r_34 = _L._env
     r_34 = r_34()
     r_35 = #tbl_8
     r_34.YBA_OverlayCards = r_35
-    r_34 = getgenv
+    r_34 = _L._env
     r_34 = r_34()
     r_34.YBA_OverlayMatched = r_25
     if v_6 then
@@ -14482,7 +14537,7 @@ _L.tbl_525 = {
     ["dio's diary"] = true,
     ["dios diary"] = true
 }
-for k_526, v_527 in _L.r_519 do
+for k_526, v_527 in _L.r_519, _L.r_520, _L.r_521 do
     _L.tbl_525[_L.v_280(v_527)] = true
     _L.tbl_525[v_527:lower()] = true
 end
@@ -14525,7 +14580,7 @@ _L.r_519[33] = "(Redeemed Items)"
 _L.r_520 = {}
 _L.r_521 = ipairs
 _L.r_528, _L.r_529, _L.r_530 = _L.r_521(_L.r_519)
-for k_531, v_532 in _L.r_528 do
+for k_531, v_532 in _L.r_528, _L.r_529, _L.r_530 do
     _L.r_520[v_532] = true
     _L.r_520[v_532:lower()] = true
     _L.r_520[_L.v_280(v_532)] = true
@@ -14563,15 +14618,14 @@ _L.r_529 = function(arg1)
         local v_4 = v_3:FindFirstChild("Backpack") or pcall(function()
             return v_3.Backpack
         end) and v_3.Backpack
-        local v_5
         if v_4 then
             local r_6, r_7 = pcall(function()
                 return v_4:GetChildren()
             end)
             if r_6 and r_7 then
                 local r_8, r_9, r_10 = ipairs(r_7)
-                for k_11, v_12 in r_8 do
-                    if v_12 and (v_5 or v_5) and v_5 == v_1 then
+                for k_11, v_12 in r_8, r_9, r_10 do
+                    if v_12 and v_12:IsA("Tool") and _L.v_281(v_12.Name) == v_1 then
                         v_2 = v_2 + 1
                     end
                 end
@@ -14584,7 +14638,7 @@ _L.r_529 = function(arg1)
             end)
             if r_14 and r_15 then
                 local r_16, r_17, r_18 = ipairs(r_15)
-                for k_19, v_20 in r_16 do
+                for k_19, v_20 in r_16, r_17, r_18 do
                     if v_20 and v_20:IsA("Tool") and _L.v_281(v_20.Name) == v_1 then
                         v_2 = v_2 + 1
                     end
@@ -14625,7 +14679,7 @@ _L.r_530 = function(arg1)
             return true
         end
         local r_5, r_6, r_7 = ipairs(_L.tbl_518)
-        for k_8, v_9 in r_5 do
+        for k_8, v_9 in r_5, r_6, r_7 do
             if v_9 == v_2 or _L.v_280(v_9) == v_3 or _L.v_280(v_9) == v_4 then
                 return true
             end
@@ -14646,7 +14700,7 @@ _L.v_279.isProtectedItem = _L.fn_533
 itemOptions = {}
 _L.r_534, _L.r_535, _L.r_536 = pairs(_L.tbl_517)
 _L.tbl_537 = {}
-for k_538 in _L.r_534 do
+for k_538 in _L.r_534, _L.r_535, _L.r_536 do
     if k_538 ~= "Arrow" then
         table.insert(itemOptions, k_538)
         _L.tbl_537[k_538] = true
@@ -14655,7 +14709,7 @@ end
 _L.r_534 = ipairs
 _L.r_535 = _L.r_519
 _L.r_534, _L.r_535, _L.r_536 = _L.r_534(_L.r_535)
-for k_539, v_540 in _L.r_534 do
+for k_539, v_540 in _L.r_534, _L.r_535, _L.r_536 do
     if not _L.tbl_537[v_540] then
         table.insert(itemOptions, v_540)
         _L.tbl_537[v_540] = true
@@ -14681,7 +14735,7 @@ sellSpecificOptions = _L.r_534
 _L.r_534 = ipairs
 _L.r_535 = _L.tbl_518
 _L.r_534, _L.r_535, _L.r_536 = _L.r_534(_L.r_535)
-for k_543, v_544 in _L.r_534 do
+for k_543, v_544 in _L.r_534, _L.r_535, _L.r_536 do
     if not table.find(sellSpecificOptions, v_544) then
         table.insert(sellSpecificOptions, v_544)
     end
@@ -14696,7 +14750,7 @@ sellBlacklistOptions = _L.r_534
 _L.r_534 = ipairs
 _L.r_535 = _L.tbl_518
 _L.r_534, _L.r_535, _L.r_536 = _L.r_534(_L.r_535)
-for k_545, v_546 in _L.r_534 do
+for k_545, v_546 in _L.r_534, _L.r_535, _L.r_536 do
     if not table.find(sellBlacklistOptions, v_546) then
         table.insert(sellBlacklistOptions, v_546)
     end
@@ -14710,7 +14764,7 @@ _L.r_534 = function()
     _L.tbl_522 = {}
     if _L.tbl_517 then
         local r_1, r_2, r_3 = pairs(_L.tbl_517)
-        for k_4 in r_1 do
+        for k_4 in r_1, r_2, r_3 do
             _L.tbl_522[k_4] = 0
         end
     end
@@ -14725,7 +14779,7 @@ _L.r_534 = function()
             return
         end
         local r_3, r_4, r_5 = ipairs(r_2)
-        for k_6, v_7 in r_3 do
+        for k_6, v_7 in r_3, r_4, r_5 do
             if v_7 and v_7.Name and (not arg2 or v_7:IsA("Tool")) then
                 local v_8 = _L.v_281(v_7.Name)
                 _L.tbl_522[v_8] = (_L.tbl_522[v_8] or 0) + 1
@@ -14761,7 +14815,7 @@ _L.r_535 = function()
             return
         end
         local r_3, r_4, r_5 = ipairs(r_2)
-        for k_6, v_7 in r_3 do
+        for k_6, v_7 in r_3, r_4, r_5 do
             if v_7 and v_7:IsA("Tool") and v_7.Name then
                 local Name_8 = v_7.Name
                 local v_9 = _L.v_281(Name_8)
@@ -14805,7 +14859,7 @@ pcall(function()
     if res_1 then
         local ipairs_2 = ipairs
         local r_3, r_4, r_5 = ipairs_2(res_1:GetDescendants())
-        for k_6, v_7 in r_3 do
+        for k_6, v_7 in r_3, r_4, r_5 do
             if v_7:IsA("ProximityPrompt") and 32 < v_7.MaxActivationDistance then
                 v_7.MaxActivationDistance = 10
             end
@@ -14820,7 +14874,7 @@ _L.fn_547 = function()
     res_1 = ipairs
     res_2 = tbl_4
     res_1, res_2, res_3 = res_1(res_2)
-    for k_5, v_6 in res_1 do
+    for k_5, v_6 in res_1, res_2, res_3 do
         if v_6 then
             local res_7 = v_6:FindFirstChild("ShiftPlox, The Travelling Merchant")
             if res_7 then
@@ -14828,7 +14882,7 @@ _L.fn_547 = function()
             end
             local ipairs_8 = ipairs
             local r_9, r_10, r_11 = ipairs_8(v_6:GetChildren())
-            for k_12, v_13 in r_9 do
+            for k_12, v_13 in r_9, r_10, r_11 do
                 if v_13.Name:find("ShiftPlox") or v_13.Name:find("Travelling Merchant") then
                     return v_13
                 end
@@ -14857,12 +14911,12 @@ sellItem = function(arg1, arg2, arg3)
             return false, "Selling already in progress"
         end
     end
-    if _L.v_184 or getgenv and getgenv()._YBA_IsEatingRoka or SF and SF.isEatingRoka then
+    if _L.v_184 or _L._env()._YBA_IsEatingRoka or _L.tbl_673 and _L.tbl_673.isEatingRoka then
         local v_2 = os.clock()
-        while (_L.v_184 or (not getgenv or not getgenv()._YBA_IsEatingRoka or os.clock() - v_2 < 2 and true) and SF and SF.isEatingRoka) and os.clock() - v_2 < 2 do
+        while (_L.v_184 or _L._env()._YBA_IsEatingRoka or _L.tbl_673 and _L.tbl_673.isEatingRoka) and os.clock() - v_2 < 2 do
             res_40.Heartbeat:Wait()
         end
-        if _L.v_184 or getgenv and getgenv()._YBA_IsEatingRoka or SF and SF.isEatingRoka then
+        if _L.v_184 or _L._env()._YBA_IsEatingRoka or _L.tbl_673 and _L.tbl_673.isEatingRoka then
             return false, "Roka in use, sale skipped"
         end
     end
@@ -14882,14 +14936,14 @@ sellItem = function(arg1, arg2, arg3)
         end
     end
     _L.v_183 = true
-    getgenv()._YBA_SellingBusy = true
+    _L._env()._YBA_SellingBusy = true
     _L.v_180(true)
-    if getgenv then
-        getgenv()._YBA_UserDialogueUntil = 0
+    if true then
+        _L._env()._YBA_UserDialogueUntil = 0
     end
-    local v_9 = getgenv()
+    local v_9 = _L._env()
     v_9._YBA_LastSellItem = tostring(arg1)
-    v_9 = getgenv
+    v_9 = _L._env
     v_9 = v_9()
     v_9._YBA_LastSellTick = tick()
     v_9 = cleanupItemStick
@@ -14947,7 +15001,7 @@ sellItem = function(arg1, arg2, arg3)
             end
         elseif typeof(arg1) == "string" then
             local r_10, r_11, r_12 = ipairs({ v_4.Backpack, Character_5 })
-            for k_13, v_14 in r_10 do
+            for k_13, v_14 in r_10, r_11, r_12 do
                 if v_14 then
                     local res_16 = v_14:FindFirstChild(v_1)
                     if res_16 and res_16:IsA("Tool") and not _L.r_528(res_16) and not _L.r_528(res_16.Name) and _L.r_530(res_16) and _L.r_530(res_16.Name) then
@@ -14961,7 +15015,7 @@ sellItem = function(arg1, arg2, arg3)
                     end
                     local ipairs_19 = ipairs
                     local r_20, r_21, r_22 = ipairs_19(v_14:GetChildren())
-                    for k_23, v_24 in r_20 do
+                    for k_23, v_24 in r_20, r_21, r_22 do
                         if v_24:IsA("Tool") and not _L.r_528(v_24) and not _L.r_528(v_24.Name) and _L.r_530(v_24) and _L.r_530(v_24.Name) and _L.v_281 and _L.v_281(v_24.Name) == v_2 then
                             v_9 = v_24
                             break
@@ -15007,7 +15061,7 @@ sellItem = function(arg1, arg2, arg3)
             end
             local ipairs_5 = ipairs
             local r_6, r_7, r_8 = ipairs_5(arg1:GetDescendants())
-            for k_9, v_10 in r_6 do
+            for k_9, v_10 in r_6, r_7, r_8 do
                 if (v_10:IsA("TextLabel") or v_10:IsA("TextButton")) and v_10.Visible and v_10.Text then
                     local v_11 = _L.v_280(v_10.Text)
                     if v_11:find("shiftplox", 1, true) or v_11:find("travelling merchant", 1, true) or v_11:find("merchant", 1, true) or v_11:find("торгов", 1, true) or v_11:find("sell", 1, true) or v_11:find("продат", 1, true) or v_11:find("продав", 1, true) or v_11:find("deal", 1, true) or v_11:find("сделк", 1, true) then
@@ -15029,7 +15083,7 @@ sellItem = function(arg1, arg2, arg3)
                 end
                 local ipairs_1 = ipairs
                 local r_2, r_3, r_4 = ipairs_1(arg1:GetDescendants())
-                for k_5, v_6 in r_2 do
+                for k_5, v_6 in r_2, r_3, r_4 do
                     if (v_6:IsA("TextLabel") or v_6:IsA("TextButton")) and v_6.Text and v_6.Text ~= "" then
                         table.insert(tbl_1, v_6.Text)
                     end
@@ -15051,7 +15105,7 @@ sellItem = function(arg1, arg2, arg3)
             if not v_1:IsA("GuiButton") then
                 return false
             end
-            local _YBA_ClickMethods_2 = getgenv()._YBA_ClickMethods
+            local _YBA_ClickMethods_2 = _L._env()._YBA_ClickMethods
             local v_4 = false
             local v_5 = _YBA_ClickMethods_2 == nil or _YBA_ClickMethods_2.getconnections
             if (_YBA_ClickMethods_2 == nil or _YBA_ClickMethods_2.firesignal) and type(firesignal) == "function" then
@@ -15070,7 +15124,7 @@ sellItem = function(arg1, arg2, arg3)
                 if v_6 then
                     pcall(function()
                         local r_1, r_2, r_3 = ipairs({ "MouseButton1Click", "Activated" })
-                        for k_4, v_5 in r_1 do
+                        for k_4, v_5 in r_1, r_2, r_3 do
                             local r_6, r_7 = pcall(function()
                                 return v_1[v_5]
                             end)
@@ -15078,7 +15132,7 @@ sellItem = function(arg1, arg2, arg3)
                                 local v_9 = v_6(r_7)
                                 if v_9 and type(v_9) == "table" and 0 < #v_9 then
                                     local r_10, r_11, r_12 = ipairs(v_9)
-                                    for k_13, v_14 in r_10 do
+                                    for k_13, v_14 in r_10, r_11, r_12 do
                                         if type(v_14) == "table" or type(v_14) == "userdata" then
                                             if type(v_14.Function) == "function" then
                                                 pcall(v_14.Function)
@@ -15112,7 +15166,7 @@ sellItem = function(arg1, arg2, arg3)
             end
             local ipairs_1 = ipairs
             local r_2, r_3, r_4 = ipairs_1(arg1:GetDescendants())
-            for k_5, v_6 in r_2 do
+            for k_5, v_6 in r_2, r_3, r_4 do
                 if v_6:IsA("TextLabel") and v_6.Visible and v_6.Text then
                     local v_7 = _L.v_280(v_6.Text)
                     if v_7:find("worthiness", 1, true) or v_7:find("eat this", 1, true) or v_7:find("consume this", 1, true) or v_7:find("stab yourself", 1, true) or v_7:find("reset your stand", 1, true) or v_7:find("thrust the arrow", 1, true) or v_7:find("proceed to eat", 1, true) then
@@ -15127,21 +15181,14 @@ sellItem = function(arg1, arg2, arg3)
                 r_2 = false
                 return r_2
             end
-            r_2 = os
-            r_2 = r_2.clock
-            r_2 = r_2()
-            r_3 = getgenv
-            r_3 = r_3()
-            r_3 = r_3._YBA_MerchantPromptAt
-            if r_3 and true or not r_3 and r_2 < 12 then
-                r_2 = false
-                return r_2
+            r_2 = os.clock()
+            r_3 = _L._env()._YBA_MerchantPromptAt
+            if r_3 and (r_2 - r_3) < 12 then
+                return false
             end
-            r_4 = "Title"
-            r_2 = arg1:FindFirstChild(r_4)
-            if r_2 and r_3 and r_3 and r_3 ~= "" then
-                r_3 = true
-                return r_3
+            local titleObj_2 = arg1:FindFirstChild("Title")
+            if titleObj_2 and titleObj_2:IsA("TextLabel") and titleObj_2.Text and titleObj_2.Text ~= "" then
+                return true
             end
             r_3 = false
             return r_3
@@ -15179,7 +15226,7 @@ sellItem = function(arg1, arg2, arg3)
         end
         task_27.wait(0.08)
         local fn_36 = function()
-            local v_1 = getgenv()
+            local v_1 = _L._env()
             v_1._YBA_MerchantPromptAt = os.clock()
             v_1 = v_26
             if v_1 and v_1 then
@@ -15243,7 +15290,7 @@ sellItem = function(arg1, arg2, arg3)
             v_1[13] = "nothing"
             v_1[14] = "refuse"
             local r_2, r_3, r_4 = ipairs(v_1)
-            for k_5, v_6 in r_2 do
+            for k_5, v_6 in r_2, r_3, r_4 do
                 if arg1:find(v_6, 1, true) then
                     return true
                 end
@@ -15263,7 +15310,7 @@ sellItem = function(arg1, arg2, arg3)
             r_3 = ipairs
             r_4 = r_2
             local r_7, r_8, r_9 = r_3(r_4)
-            for k_10, v_11 in r_7 do
+            for k_10, v_11 in r_7, r_8, r_9 do
                 if arg1:find(v_11, 1, true) then
                     return true
                 end
@@ -15292,7 +15339,7 @@ sellItem = function(arg1, arg2, arg3)
                     local ipairs_8 = ipairs
                     local r_9, r_10, r_11 = ipairs_8(res_7:GetChildren())
                     local v_12 = false
-                    for k_13, v_14 in r_9 do
+                    for k_13, v_14 in r_9, r_10, r_11 do
                         local v_17 = v_14:FindFirstChild("TextButton", true) or v_14:IsA("GuiButton") and v_14
                         local v_18 = v_14.Name
                         if v_17 and v_17.Visible and (v_18 == "Option1" or v_18 == "Option2") then
@@ -15322,7 +15369,7 @@ sellItem = function(arg1, arg2, arg3)
         end
         local fn_39 = function()
             local r_1, r_2 = pcall(function()
-                local v_1 = typeof(v_4) == "Instance" or game:GetService("Players").LocalPlayer or typeof(v_36) == "Instance" and v_36
+                local v_1 = (typeof(v_4) == "Instance" and v_4) or game:GetService("Players").LocalPlayer or (typeof(v_36) == "Instance" and v_36)
                 local v_2 = typeof(v_1) == "Instance" and v_1:FindFirstChild("PlayerStats")
                 local v_4 = typeof(v_2) == "Instance" and v_2:FindFirstChild("Money")
                 if v_4 and v_4:IsA("ValueBase") then
@@ -15343,11 +15390,11 @@ sellItem = function(arg1, arg2, arg3)
         local fn_40 = function()
             local r_1, r_2, r_3 = ipairs({ v_4.Backpack, Character_5 })
             local v_4 = 0
-            for k_5, v_6 in r_1 do
+            for k_5, v_6 in r_1, r_2, r_3 do
                 if v_6 then
                     local ipairs_7 = ipairs
                     local r_8, r_9, r_10 = ipairs_7(v_6:GetChildren())
-                    for k_11, v_12 in r_8 do
+                    for k_11, v_12 in r_8, r_9, r_10 do
                         if v_12:IsA("Tool") and (v_12 == v_9 or v_12.Name == v_1 or v_12.Name == v_2 or _L.v_281 and _L.v_281(v_12.Name) == v_2) then
                             v_4 = v_4 + 1
                         end
@@ -15359,7 +15406,7 @@ sellItem = function(arg1, arg2, arg3)
         local v_41 = fn_39()
         local v_42 = arg2 ~= false
         local v_43 = fn_40()
-        local _YBA_ClickMethods_45 = getgenv()._YBA_ClickMethods
+        local _YBA_ClickMethods_45 = _L._env()._YBA_ClickMethods
         local fn_47 = function()
             pcall(function()
                 if v_7 and Character_5:FindFirstChildOfClass("Tool") then
@@ -15401,8 +15448,9 @@ sellItem = function(arg1, arg2, arg3)
             end
             return false
         end
-        local _YBA_ClickMethods_45 = getgenv()._YBA_ClickMethods
-        if _YBA_ClickMethods_45 ~= nil and not _YBA_ClickMethods_45.firesignal and not _YBA_ClickMethods_45.getconnections and res_8 and (getgenv()._YBA_RemoteSellDisabledUntil or 0) <= v_46 then
+        local _YBA_ClickMethods_45 = _L._env()._YBA_ClickMethods
+        local v_46 = tick()
+        if _YBA_ClickMethods_45 ~= nil and not _YBA_ClickMethods_45.firesignal and not _YBA_ClickMethods_45.getconnections and res_8 and (_L._env()._YBA_RemoteSellDisabledUntil or 0) <= v_46 then
             local r_49, r_50 = pcall(function()
                 return _L.v_191()
             end)
@@ -15423,7 +15471,7 @@ sellItem = function(arg1, arg2, arg3)
                 end
                 v_1 = ipairs
                 local r_2, r_3, r_4 = v_1(v_4.Backpack:GetChildren())
-                for k_5, v_6 in r_2 do
+                for k_5, v_6 in r_2, r_3, r_4 do
                     if fn_52(v_6) then
                         pcall(function()
                             v_7:EquipTool(v_6)
@@ -15458,7 +15506,7 @@ sellItem = function(arg1, arg2, arg3)
                 local v_63 = false
                 local v_64 = os.clock()
                 while os.clock() - v_64 < v_53 do
-                    local v_65 = getgenv()
+                    local v_65 = _L._env()
                     v_65._YBA_LastSellTick = tick()
                     v_65 = fn_39
                     v_65 = v_65()
@@ -15493,7 +15541,7 @@ sellItem = function(arg1, arg2, arg3)
             end
             v_57(v_58)
             if v_55 == 0 then
-                v_57 = getgenv
+                v_57 = _L._env
                 v_57 = v_57()
                 v_58 = tick
                 v_58 = v_58()
@@ -15534,7 +15582,7 @@ sellItem = function(arg1, arg2, arg3)
         while _L.v_77 < math.min(v_67, v_68) do
             local v_78 = false
             while true do
-                local v_79 = getgenv()
+                local v_79 = _L._env()
                 v_79._YBA_LastSellTick = tick()
                 v_79 = _L.v_181
                 if v_79 then
@@ -15619,7 +15667,7 @@ sellItem = function(arg1, arg2, arg3)
                 if max_82 and max_82.Visible then
                     local ipairs_85 = ipairs
                     local r_86, r_87, r_88 = ipairs_85(max_82:GetChildren())
-                    for k_89, v_90 in r_86 do
+                    for k_89, v_90 in r_86, r_87, r_88 do
                         v_84 = v_90:IsA("GuiObject")
                         if v_84 and v_84 and v_84 ~= "UIListLayout" and v_84 ~= "UIPadding" and v_84 ~= "UIGridLayout" then
                             v_84 = table
@@ -15637,7 +15685,7 @@ sellItem = function(arg1, arg2, arg3)
                 else
                     local r_92, r_93, r_94 = ipairs(v_83)
                     local tbl_95 = {}
-                    for k_96, v_97 in r_92 do
+                    for k_96, v_97 in r_92, r_93, r_94 do
                         local v_98 = v_97:FindFirstChildWhichIsA("GuiButton", true) or v_97:IsA("GuiButton") and v_97
                         local v_99 = fn_31(v_97)
                         table.insert(tbl_95, { obj = v_97, btn = v_98 or v_97, name = v_97.Name, text = v_99, isDecline = fn_37(v_99) })
@@ -15646,7 +15694,7 @@ sellItem = function(arg1, arg2, arg3)
                     r_93 = ipairs
                     r_94 = tbl_95
                     local r_100, r_101, r_102 = r_93(r_94)
-                    for k_103, v_104 in r_100 do
+                    for k_103, v_104 in r_100, r_101, r_102 do
                         local v_105 = #r_92 + 1
                         local name_106 = v_104.name
                         name_106 = name_106 .. "='" .. tostring(v_104.text):sub(1, 32) .. "'" .. (v_104.isDecline and "(decline)" or "")
@@ -15680,7 +15728,7 @@ sellItem = function(arg1, arg2, arg3)
                     end
                     local r_107, r_108, r_109 = ipairs(tbl_95)
                     local v_110 = false
-                    for k_111, v_112 in r_107 do
+                    for k_111, v_112 in r_107, r_108, r_109 do
                         if not v_112.isDecline then
                             local text_113 = v_112.text
                             if text_113:find("all", 1, true) or text_113:find("one", 1, true) or text_113:find("(1)", 1, true) or text_113:find(" 1 ", 1, true) or text_113:find("все", 1, true) or text_113:find("всё", 1, true) or text_113:find("один", 1, true) or v_112.name == "Option6" then
@@ -15695,7 +15743,7 @@ sellItem = function(arg1, arg2, arg3)
                             r_108 = ipairs
                             r_109 = tbl_95
                             local r_114, r_115, r_116 = r_108(r_109)
-                            for k_117, v_118 in r_114 do
+                            for k_117, v_118 in r_114, r_115, r_116 do
                                 if not v_118.isDecline then
                                     local text_119 = v_118.text
                                     if text_119:find("all", 1, true) or text_119:find("все", 1, true) or text_119:find("всё", 1, true) or v_118.name == "Option6" then
@@ -15708,7 +15756,7 @@ sellItem = function(arg1, arg2, arg3)
                                 r_114 = ipairs
                                 r_115 = tbl_95
                                 r_114, r_115, r_116 = r_114(r_115)
-                                for k_120, v_121 in r_114 do
+                                for k_120, v_121 in r_114, r_115, r_116 do
                                     if not v_121.isDecline and (v_121.name == "Option6" or v_121.name == "Option2") then
                                         r_107 = v_121.btn
                                     end
@@ -15718,7 +15766,7 @@ sellItem = function(arg1, arg2, arg3)
                             r_108 = ipairs
                             r_109 = tbl_95
                             local r_122, r_123, r_124 = r_108(r_109)
-                            for k_125, v_126 in r_122 do
+                            for k_125, v_126 in r_122, r_123, r_124 do
                                 if not v_126.isDecline and v_126.name ~= "Option6" then
                                     local text_127 = v_126.text
                                     if not text_127:find("all", 1, true) and not text_127:find("все", 1, true) and not text_127:find("всё", 1, true) and (text_127:find("one", 1, true) or text_127:find("(1)", 1, true) or text_127:find(" 1 ", 1, true) or text_127 == "1" or text_127:find("один", 1, true) or text_127:find("одну", 1, true) or text_127:find("единиц", 1, true) or v_126.name == "Option1") then
@@ -15731,7 +15779,7 @@ sellItem = function(arg1, arg2, arg3)
                                 r_122 = ipairs
                                 r_123 = tbl_95
                                 r_122, r_123, r_124 = r_122(r_123)
-                                for k_128, v_129 in r_122 do
+                                for k_128, v_129 in r_122, r_123, r_124 do
                                     if not v_129.isDecline and v_129.name ~= "Option6" and not v_129.text:find("all", 1, true) and not v_129.text:find("все", 1, true) and not v_129.text:find("всё", 1, true) then
                                         r_107 = v_129.btn
                                         break
@@ -15776,7 +15824,7 @@ sellItem = function(arg1, arg2, arg3)
                         r_108 = ipairs
                         r_109 = tbl_95
                         local r_130, r_131, r_132 = r_108(r_109)
-                        for k_133, v_134 in r_130 do
+                        for k_133, v_134 in r_130, r_131, r_132 do
                             if not v_134.isDecline then
                                 local text_135 = v_134.text
                                 if text_135:find("deal", 1, true) or text_135:find("сделка", 1, true) or text_135:find("договорились", 1, true) or text_135:find("согласен", 1, true) then
@@ -15790,7 +15838,7 @@ sellItem = function(arg1, arg2, arg3)
                             r_131 = ipairs
                             r_132 = tbl_95
                             local r_136, r_137, r_138 = r_131(r_132)
-                            for k_139, v_140 in r_136 do
+                            for k_139, v_140 in r_136, r_137, r_138 do
                                 if not v_140.isDecline then
                                     local text_141 = v_140.text
                                     if text_141:find("deal", 1, true) or text_141:find("yes", 1, true) or text_141:find("sure", 1, true) or text_141:find("accept", 1, true) or text_141:find("да", 1, true) or text_141:find("согласен", 1, true) or text_141:find("договорились", 1, true) then
@@ -15803,7 +15851,7 @@ sellItem = function(arg1, arg2, arg3)
                                 r_136 = ipairs
                                 r_137 = tbl_95
                                 r_136, r_137, r_138 = r_136(r_137)
-                                for k_142, v_143 in r_136 do
+                                for k_142, v_143 in r_136, r_137, r_138 do
                                     if not v_143.isDecline and v_143.name == "Option1" then
                                         r_130 = v_143.btn
                                         break
@@ -15849,7 +15897,7 @@ sellItem = function(arg1, arg2, arg3)
                             r_131 = ipairs
                             r_132 = tbl_95
                             local r_144, r_145, r_146 = r_131(r_132)
-                            for k_147, v_148 in r_144 do
+                            for k_147, v_148 in r_144, r_145, r_146 do
                                 if not v_148.isDecline then
                                     local text_149 = v_148.text
                                     if text_149:find("sell", 1, true) or text_149:find("buy", 1, true) or text_149:find("trade", 1, true) or text_149:find("продать", 1, true) then
@@ -15862,7 +15910,7 @@ sellItem = function(arg1, arg2, arg3)
                                 r_144 = ipairs
                                 r_145 = tbl_95
                                 r_144, r_145, r_146 = r_144(r_145)
-                                for k_150, v_151 in r_144 do
+                                for k_150, v_151 in r_144, r_145, r_146 do
                                     if not v_151.isDecline and v_151.name == "Option1" then
                                         r_130 = v_151.btn
                                         break
@@ -15901,7 +15949,7 @@ sellItem = function(arg1, arg2, arg3)
             end
         end
         if not v_76 and os.clock() < (_L.v_152 or 0) then
-            local v_154 = getgenv()
+            local v_154 = _L._env()
             v_154._YBA_LastSellTick = tick()
             v_154 = _L.v_181
             if v_154 then
@@ -15940,7 +15988,7 @@ sellItem = function(arg1, arg2, arg3)
             v_162 = tonumber(r_161) / 1000
         end
         if not v_76 and os.clock() - r_161 < r_160 then
-            local v_163 = getgenv()
+            local v_163 = _L._env()
             v_163._YBA_LastSellTick = tick()
             v_163 = fn_48
             v_163 = v_163()
@@ -15961,7 +16009,7 @@ sellItem = function(arg1, arg2, arg3)
             local v_164 = os.clock() + 2
             local v_165 = math.clamp(v_162 * 2 + 0.25, 0.3, 1)
             while 0 < r_160 and os.clock() < v_164 and os.clock() - r_161 < v_165 do
-                local v_166 = getgenv()
+                local v_166 = _L._env()
                 v_166._YBA_LastSellTick = tick()
                 v_166 = task_27
                 v_166 = v_166.wait
@@ -15997,8 +16045,8 @@ sellItem = function(arg1, arg2, arg3)
         return r_160
     end)
     _L.v_183 = false
-    local v_12 = getgenv()._YBA_SellBatch and 0 < 0 or not getgenv()._YBA_SellBatch and 0 < 0
-    getgenv()._YBA_SellingBusy = v_12
+    local v_12 = 0 < (_L._env()._YBA_SellBatch or 0)
+    _L._env()._YBA_SellingBusy = v_12
     if not v_12 then
         _L.v_180(false)
     end
@@ -16023,7 +16071,7 @@ sellItem = function(arg1, arg2, arg3)
         local v_8 = _L.r_529 and _L.r_529(v_2) or 0
         local v_9 = 0 < v_3 - v_8
         local v_10 = not (v_3 - v_8 <= 0) or arg2 and math.max(v_3, 1) or 1
-        local _YBA_FS_11 = getgenv()._YBA_FS
+        local _YBA_FS_11 = _L._env()._YBA_FS
         if _YBA_FS_11 then
             _YBA_FS_11.bump("sold", v_10)
             _YBA_FS_11.setStatus("Selling items")
@@ -16050,7 +16098,7 @@ _L.fn_551 = function()
     _L.v_549 = task_27.spawn(function()
         while autoSellMax do
             task_27.wait(2)
-            if autoSellMax and (normalFarmOn or tbl_61 and tbl_61.ItemFarmEnabled) and not _L.v_183 and not getgenv()._YBA_SellingBusy then
+            if autoSellMax and (normalFarmOn or tbl_61 and tbl_61.ItemFarmEnabled) and not _L.v_183 and not _L._env()._YBA_SellingBusy then
                 pcall(checkAndSellMax)
             end
         end
@@ -16117,7 +16165,7 @@ checkAndBuyLuckyArrow = function()
             end)
             if r_4 and r_5 then
                 local r_6, r_7, r_8 = ipairs(r_5)
-                for k_9, v_10 in r_6 do
+                for k_9, v_10 in r_6, r_7, r_8 do
                     if v_10 and _L.v_281(v_10.Name) == "Lucky Arrow" then
                         v_1 = v_1 + 1
                     end
@@ -16130,7 +16178,7 @@ checkAndBuyLuckyArrow = function()
             end)
             if r_11 and r_12 then
                 local r_13, r_14, r_15 = ipairs(r_12)
-                for k_16, v_17 in r_13 do
+                for k_16, v_17 in r_13, r_14, r_15 do
                     if v_17 and v_17:IsA("Tool") and _L.v_281(v_17.Name) == "Lucky Arrow" then
                         v_1 = v_1 + 1
                     end
@@ -16194,7 +16242,7 @@ isAutoSellBlacklisted = function(arg1)
     end
     local v_3 = _L.v_281 and _L.v_281(arg1) or arg1
     local r_4, r_5, r_6 = ipairs(v_2)
-    for k_7, v_8 in r_4 do
+    for k_7, v_8 in r_4, r_5, r_6 do
         if v_8 == arg1 or _L.v_281 and _L.v_281(v_8) == v_3 then
             return true
         end
@@ -16204,9 +16252,9 @@ isAutoSellBlacklisted = function(arg1)
 end
 _L.v_550 = 0
 sellBatchBegin = function()
-    local v_1 = getgenv()
+    local v_1 = _L._env()
     local v_3 = tick()
-    if 0 < (v_1._YBA_SellBatch or 0) and 40 < v_2 - math.max(v_1._YBA_SellBatchTick or 0, v_1._YBA_LastSellTick or 0) then
+    if 0 < (v_1._YBA_SellBatch or 0) and 40 < v_3 - math.max(v_1._YBA_SellBatchTick or 0, v_1._YBA_LastSellTick or 0) then
         v_1._YBA_SellBatch = 0
     end
     v_1._YBA_SellBatch = (v_1._YBA_SellBatch or 0) + 1
@@ -16215,7 +16263,7 @@ sellBatchBegin = function()
     v_1._YBA_SellingBusy = true
 end
 sellBatchEnd = function()
-    local v_1 = getgenv()
+    local v_1 = _L._env()
     v_1._YBA_SellBatch = math.max(0, (v_1._YBA_SellBatch or 1) - 1)
     v_1._YBA_SellBatchTick = tick()
     if v_1._YBA_SellBatch == 0 then
@@ -16224,13 +16272,12 @@ sellBatchEnd = function()
     end
 end
 sellBatchActive = function()
-    local v_1 = getgenv()
+    local v_1 = _L._env()
     if (v_1._YBA_SellBatch or 0) <= 0 then
         return false
     end
     local v_3 = tick()
-    v_3 = v_1._YBA_LastSellTick and true or not v_1._YBA_LastSellTick and v_2 < 40
-    return v_3
+    return (v_3 - (v_1._YBA_LastSellTick or 0)) < 40
 end
 waitForSellBatch = function(arg1)
     local v_1 = tick()
@@ -16241,9 +16288,7 @@ waitForSellBatch = function(arg1)
         if sellBatchActive() then
             return true
         end
-        local v_2 = _L.v_183
-        v_2 = (v_2 or v_2) and (getgenv()._YBA_LastSellTick and true or not getgenv()._YBA_LastSellTick and v_2 < 8)
-        return v_2
+        return _L.v_183 and ((tick() - (_L._env()._YBA_LastSellTick or 0)) < 8)
     end
     while fn_2() and tick() - v_1 < arg1 do
         task_27.wait(0.1)
@@ -16278,7 +16323,7 @@ checkAndSellMax = function()
         end
         local r_1, r_2, r_3 = pairs(_L.tbl_522)
         local tbl_4 = {}
-        for k_5, v_6 in r_1 do
+        for k_5, v_6 in r_1, r_2, r_3 do
             local v_7 = _L.tbl_517[k_5] or 25
             local v_8 = math.max(v_6 or 0, _L.r_529 and _L.r_529(k_5) or 0)
             if not _L.r_528(k_5) and v_7 <= v_8 and _L.r_530(k_5) and not isAutoSellBlacklisted(k_5) then
@@ -16321,24 +16366,23 @@ checkAndSellMax = function()
         local r_13, r_14, r_15 = ipairs(tbl_4)
         local tbl_16 = {}
         local v_17 = 0
-        for k_18, v_19 in r_13 do
+        for k_18, v_19 in r_13, r_14, r_15 do
             local name_20 = v_19.name
             local count_21 = v_19.count
             if not _L.r_528(name_20) and _L.r_530(name_20) then
-                local v_22 = getgenv()
+                local v_22 = _L._env()
                 v_22._YBA_LastSellTick = tick()
-                v_22 = sellItem
-                if v_22 and not v_22 or not v_22 and not v_22 then
+                local sold_22 = sellItem and sellItem(name_20, true, false)
+                if not sold_22 then
                     task_27.wait(0.6)
-                    local v_23 = getgenv()
+                    local v_23 = _L._env()
                     v_23._YBA_LastSellTick = tick()
-                    v_23 = sellItem
-                    v_22 = v_23 and sellItem(name_20, true, true)
+                    sold_22 = sellItem and sellItem(name_20, true, true)
                 end
-                if v_22 then
+                if sold_22 then
                     tbl_16[name_20] = count_21
                     v_17 = v_17 + count_21
-                    getgenv()._YBA_SellingBusy = true
+                    _L._env()._YBA_SellingBusy = true
                     task_27.wait(0.2)
                 else
                     _L.v_550 = tick()
@@ -16365,7 +16409,7 @@ checkAndSellMax = function()
             r_14 = pairs
             r_15 = tbl_16
             local r_24, r_25, r_26 = r_14(r_15)
-            for k_27, v_28 in r_24 do
+            for k_27, v_28 in r_24, r_25, r_26 do
                 table.insert(r_13, v_28 .. "x " .. k_27)
             end
             r_24 = _L.fn_249
@@ -16388,7 +16432,7 @@ checkAndSellMax = function()
     end
     if not sellBatchActive() then
         _L.v_183 = false
-        getgenv()._YBA_SellingBusy = false
+        _L._env()._YBA_SellingBusy = false
     end
     if not r_2 and r_3 then
         local warn_4 = warn
@@ -16420,11 +16464,11 @@ sellAll = function(arg1)
         local LocalPlayer_3 = game.Players.LocalPlayer
         if LocalPlayer_3 then
             local r_4, r_5, r_6 = ipairs({ LocalPlayer_3.Backpack, LocalPlayer_3.Character })
-            for k_7, v_8 in r_4 do
+            for k_7, v_8 in r_4, r_5, r_6 do
                 if v_8 then
                     local ipairs_9 = ipairs
                     local r_10, r_11, r_12 = ipairs_9(v_8:GetChildren())
-                    for k_13, v_14 in r_10 do
+                    for k_13, v_14 in r_10, r_11, r_12 do
                         if v_14:IsA("Tool") and _L.v_281(v_14.Name) == v_1 then
                             v_2 = v_2 + 1
                         end
@@ -16447,8 +16491,11 @@ sellAll = function(arg1)
         end
         return
     end
-    local v_17 = nil
-    if sellItem and sellItem(v_1, true) then
+    local okSell_16, v_17 = false, nil
+    if sellItem then
+        okSell_16, v_17 = sellItem(v_1, true)
+    end
+    if okSell_16 then
         if _L.fn_249 then
             local v_18 = _L.fn_249
             local v_19 = v_2
@@ -16475,7 +16522,7 @@ sellAllSelected = function(arg1, arg2)
     local v_5
     if type(arg1) == "table" then
         local r_6, r_7, r_8 = pairs(arg1)
-        for k_9, v_10 in r_6 do
+        for k_9, v_10 in r_6, r_7, r_8 do
             if type(k_9) == "number" and type(v_10) == "string" then
                 table.insert(tbl_4, v_10)
             elseif type(k_9) == "string" and (v_10 == true or v_10 == 1 or type(v_10) == "table") then
@@ -16489,7 +16536,7 @@ sellAllSelected = function(arg1, arg2)
     end
     sellBatchBegin()
     local r_11, r_12, r_13 = ipairs(tbl_4)
-    for k_14, v_15 in r_11 do
+    for k_14, v_15 in r_11, r_12, r_13 do
         local v_16 = _L.v_281(v_15)
         if not _L.r_528(v_15) and not _L.r_528(v_16) then
             local v_17 = _L.r_529 and _L.r_529(v_16) or _L.tbl_522 and _L.tbl_522[v_16] or 0
@@ -16497,11 +16544,11 @@ sellAllSelected = function(arg1, arg2)
                 local LocalPlayer_18 = game.Players.LocalPlayer
                 if LocalPlayer_18 then
                     local r_19, r_20, r_21 = ipairs({ LocalPlayer_18.Backpack, LocalPlayer_18.Character })
-                    for k_22, v_23 in r_19 do
+                    for k_22, v_23 in r_19, r_20, r_21 do
                         if v_23 then
                             local ipairs_24 = ipairs
                             local r_25, r_26, r_27 = ipairs_24(v_23:GetChildren())
-                            for k_28, v_29 in r_25 do
+                            for k_28, v_29 in r_25, r_26, r_27 do
                                 if v_29:IsA("Tool") and _L.v_281(v_29.Name) == v_16 then
                                     v_17 = v_17 + 1
                                 end
@@ -16516,14 +16563,14 @@ sellAllSelected = function(arg1, arg2)
                 if 0 < v_31 or v_30 then
                     local v_32 = 0 < v_31 and v_31 or 1
                     v_2 = v_2 + v_32
-                    local _YBA_FS_33 = getgenv()._YBA_FS
+                    local _YBA_FS_33 = _L._env()._YBA_FS
                     if _YBA_FS_33 then
                         _YBA_FS_33.setStatus("Selling items")
                     end
                     _YBA_FS_33 = table
                     _YBA_FS_33 = _YBA_FS_33.insert
                     _YBA_FS_33(tbl_3, v_32 .. "x " .. v_16)
-                    _YBA_FS_33 = getgenv
+                    _YBA_FS_33 = _L._env
                     _YBA_FS_33 = _YBA_FS_33()
                     _YBA_FS_33._YBA_SellingBusy = true
                     _YBA_FS_33 = task_27
@@ -16540,7 +16587,7 @@ sellAllSelected = function(arg1, arg2)
     if not r_11 then
         r_11 = false
         _L.v_183 = r_11
-        r_11 = getgenv
+        r_11 = _L._env
         r_11 = r_11()
         r_11._YBA_SellingBusy = false
         r_11 = _L.v_180
@@ -16600,7 +16647,7 @@ sellAllWorthless = function()
 end
 sellInventory = function(arg1, arg2)
     local v_1 = arg2 ~= false
-    if getgenv then
+    if true then
         _L.v_180(true)
     end
     if _L.r_534 then
@@ -16610,7 +16657,7 @@ sellInventory = function(arg1, arg2)
     local v_3
     if #v_2 == 0 and _L.tbl_522 then
         local r_4, r_5, r_6 = pairs(_L.tbl_522)
-        for k_7, v_8 in r_4 do
+        for k_7, v_8 in r_4, r_5, r_6 do
             if 0 < v_8 and not _L.r_528(v_3) and _L.r_530(v_3) then
                 v_3 = v_2
                 table.insert(v_3, { normName = k_7, rawName = k_7, count = v_8 })
@@ -16621,7 +16668,7 @@ sellInventory = function(arg1, arg2)
         if not arg1 and _L.fn_249 then
             _L.fn_249("YBA Script", "No sellable items in inventory.")
         end
-        if getgenv then
+        if true then
             _L.v_180(false)
         end
         return
@@ -16630,7 +16677,7 @@ sellInventory = function(arg1, arg2)
     local r_9, r_10, r_11 = ipairs(v_2)
     local v_12 = 0
     local tbl_13 = {}
-    for k_14, v_15 in r_9 do
+    for k_14, v_15 in r_9, r_10, r_11 do
         local normName_16 = v_15.normName
         local v_17 = v_15.rawName or normName_16
         if not _L.r_528(normName_16) and not _L.r_528(v_17) and (_L.r_530(normName_16) or _L.r_530(v_17)) then
@@ -16644,14 +16691,14 @@ sellInventory = function(arg1, arg2)
                 if 0 < v_20 or v_19 then
                     local v_21 = 0 < v_20 and v_20 or 1
                     v_12 = v_12 + v_21
-                    local _YBA_FS_22 = getgenv()._YBA_FS
+                    local _YBA_FS_22 = _L._env()._YBA_FS
                     if _YBA_FS_22 then
                         _YBA_FS_22.setStatus("Selling items")
                     end
                     _YBA_FS_22 = table
                     _YBA_FS_22 = _YBA_FS_22.insert
                     _YBA_FS_22(tbl_13, v_21 .. "x " .. normName_16)
-                    _YBA_FS_22 = getgenv
+                    _YBA_FS_22 = _L._env
                     _YBA_FS_22 = _YBA_FS_22()
                     _YBA_FS_22._YBA_SellingBusy = true
                     _YBA_FS_22 = task_27
@@ -16673,10 +16720,10 @@ sellInventory = function(arg1, arg2)
     if not r_9 then
         r_9 = false
         _L.v_183 = r_9
-        r_9 = getgenv
+        r_9 = _L._env
         r_9 = r_9()
         r_9._YBA_SellingBusy = false
-        r_9 = getgenv
+        r_9 = _L._env
         if r_9 then
             r_9 = _L.v_180
             r_10 = false
@@ -16717,11 +16764,11 @@ _L.v_556 = false;
             return
         end
         local r_2, r_3, r_4 = ipairs({ v_1:FindFirstChild("Backpack"), v_1.Character })
-        for k_5, v_6 in r_2 do
+        for k_5, v_6 in r_2, r_3, r_4 do
             if v_6 then
                 local ipairs_7 = ipairs
                 local r_8, r_9, r_10 = ipairs_7(v_6:GetChildren())
-                for k_11, v_12 in r_8 do
+                for k_11, v_12 in r_8, r_9, r_10 do
                     if v_12:IsA("Tool") then
                         local v_13 = _L.v_281 and _L.v_281(v_12.Name) or v_12.Name
                         tbl_1[v_13] = _L.r_529 and _L.r_529(v_13) or (tbl_1[v_13] or 0) + 1
@@ -16748,11 +16795,12 @@ _L.v_556 = false;
                 local v_5 = tbl_1
                 v_5[v_2] = math.max(v_4, v_3)
             end
-            if autoSellMax and not _L.r_528(Name_1) and not _L.r_528(v_2) and (_L.v_259 and (_L.v_259() and 0 < 1000000 and not _L.v_183 and not getgenv()._YBA_SellingBusy and 3 < tick() - v_4 and _L.r_530(v_2) and _L.tbl_517 and (_L.tbl_517[v_2] or _L.tbl_517[Name_1]) or not _L.v_259() and 0 < 1000000 and not _L.v_183 and not getgenv()._YBA_SellingBusy and 3 < tick() - v_4 and _L.r_530(v_2) and _L.tbl_517 and (_L.tbl_517[v_2] or _L.tbl_517[Name_1])) or not _L.v_259 and 0 < 1000000 and not _L.v_183 and not getgenv()._YBA_SellingBusy and 3 < tick() - v_4 and _L.r_530(v_2) and _L.tbl_517 and (_L.tbl_517[v_2] or _L.tbl_517[Name_1])) then
+            local curMoney_5 = _L.v_259 and _L.v_259() or 0
+            if autoSellMax and not _L.r_528(Name_1) and not _L.r_528(v_2) and curMoney_5 < 1000000 and not _L.v_183 and not _L._env()._YBA_SellingBusy and 3 < tick() - v_4 and _L.r_530(v_2) and _L.tbl_517 and (_L.tbl_517[v_2] or _L.tbl_517[Name_1]) then
                 v_4 = tick()
                 task_27.spawn(function()
                     task_27.wait(0.5)
-                    if not _L.v_183 and not getgenv()._YBA_SellingBusy then
+                    if not _L.v_183 and not _L._env()._YBA_SellingBusy then
                         pcall(checkAndSellMax)
                     end
                 end)
@@ -16788,7 +16836,7 @@ _L.v_556 = false;
     v_7(function()
         while true do
             task_27.wait(3)
-            if autoSellMax and not _L.v_183 and not getgenv()._YBA_SellingBusy then
+            if autoSellMax and not _L.v_183 and not _L._env()._YBA_SellingBusy then
                 pcall(checkAndSellMax)
             end
         end
@@ -16809,8 +16857,8 @@ _L.v_279.checkAndBuyLuckyArrow = checkAndBuyLuckyArrow
 _L.v_279.checkAndSellMax = checkAndSellMax
 _L.v_279.setAutoSellMax = _L.fn_552
 _L.maxLimits_557 = _L.v_279.maxLimits
-_L.v_558 = getgenv()
-_L.v_558.ItemStickConnections = getgenv().ItemStickConnections or {}
+_L.v_558 = _L._env()
+_L.v_558.ItemStickConnections = _L._env().ItemStickConnections or {}
 _L.v_558 = tick
 _L.v_558 = _L.v_558()
 lastItemFarmActionTick = _L.v_558
@@ -16856,8 +16904,8 @@ _L.v_558 = function()
         end
     end)
     local pairs_1 = pairs
-    local r_2, r_3, r_4 = pairs_1(getgenv().ItemStickConnections)
-    for k_5, v_6 in r_2 do
+    local r_2, r_3, r_4 = pairs_1(_L._env().ItemStickConnections)
+    for k_5, v_6 in r_2, r_3, r_4 do
         if type(v_6) == "table" then
             if v_6.conn then
                 pcall(function()
@@ -16885,7 +16933,7 @@ _L.v_558 = function()
             end)
         end
     end
-    r_2 = getgenv
+    r_2 = _L._env
     r_2 = r_2()
     r_3 = {}
     r_2.ItemStickConnections = r_3
@@ -16903,8 +16951,8 @@ _L.v_558 = function()
     return "Teleport"
 end
 _L.v_558 = _L.v_558()
-_L.v_559 = getgenv()
-_L.v_559._YBA_directTP = getgenv()._YBA_applyTravelMethod and getgenv()._YBA_applyTravelMethod(_L.v_558) or false
+_L.v_559 = _L._env()
+_L.v_559._YBA_directTP = _L._env()._YBA_applyTravelMethod and _L._env()._YBA_applyTravelMethod(_L.v_558) or false
 _L.v_559 = nil
 _L.fn_560 = function(arg1)
     if typeof(arg1) ~= "Instance" then
@@ -16942,7 +16990,7 @@ _L.fn_565 = function(arg1, arg2, arg3, arg4)
     end
     if 500 < _L.v_562 then
         local r_1, r_2, r_3 = pairs(_L.tbl_561)
-        for k_4, v_5 in r_1 do
+        for k_4, v_5 in r_1, r_2, r_3 do
             if type(k_4) == "userdata" or typeof(k_4) == "Instance" then
                 if not k_4.Parent or not k_4:IsDescendantOf(workspace) then
                     _L.tbl_561[k_4] = nil
@@ -16978,7 +17026,7 @@ getItemComponents = function(arg1)
     elseif arg1:IsA("Model") then
         local ipairs_6 = ipairs
         local r_7, r_8, r_9 = ipairs_6(arg1:GetDescendants())
-        for k_10, v_11 in r_7 do
+        for k_10, v_11 in r_7, r_8, r_9 do
             if v_11:IsA("BasePart") and v_11:IsDescendantOf(workspace) and v_11.Transparency < 1 then
                 v_5 = v_11
                 break
@@ -16995,7 +17043,7 @@ getItemComponents = function(arg1)
                 else
                     r_7 = ipairs
                     r_7, r_8, r_9 = r_7(arg1:GetDescendants())
-                    for k_12, v_13 in r_7 do
+                    for k_12, v_13 in r_7, r_8, r_9 do
                         if v_13:IsA("BasePart") and v_13:IsDescendantOf(workspace) then
                             v_5 = v_13
                             break
@@ -17089,7 +17137,7 @@ task_27.spawn(function()
     while true do
         task_27.wait(2)
         pcall(function()
-            if not _L.v_207() and not _L.v_570 and not _L.v_183 and (not getgenv or not getgenv()._YBA_SellingBusy) then
+            if not _L.v_207() and not _L.v_570 and not _L.v_183 and (not _L._env or not _L._env()._YBA_SellingBusy) then
                 local v_1 = v_36 and v_36.Character
                 local v_4 = v_1 and v_1:FindFirstChild("HumanoidRootPart")
                 local v_5 = v_1 and v_1:FindFirstChildOfClass("Humanoid")
@@ -17137,7 +17185,7 @@ isItemAvailable = function(arg1)
             local r_5, r_6, r_7 = ipairs_4(arg1:GetDescendants())
             local v_8 = false
             local v_9 = false
-            for k_10, v_11 in r_5 do
+            for k_10, v_11 in r_5, r_6, r_7 do
                 if v_11:IsA("BasePart") and v_11:IsDescendantOf(workspace) and v_11.Transparency < 1 then
                     v_8 = true
                     break
@@ -17163,7 +17211,7 @@ tweenMoveTo = function(arg1, arg2, arg3, arg4)
         zeroRootVelocity(arg1)
         return true
     end
-    local v_3 = normalFarmOn and "farm" or SF and SF.standFarmRunning and "stand" or "main"
+    local v_3 = normalFarmOn and "farm" or _L.tbl_673 and _L.tbl_673.standFarmRunning and "stand" or "main"
     enableMoveNoclip(v_3)
     zeroRootVelocity(arg1)
     local tbl_4 = {}
@@ -17173,7 +17221,7 @@ tweenMoveTo = function(arg1, arg2, arg3, arg4)
     local v_6 = false
     local v_7 = math.max(arg3 or _L.v_571 or 410, 50)
     local v_8 = nil
-    v_8 = res_40.Heartbeat:Connect(function(arg1)
+    v_8 = res_40.Heartbeat:Connect(function(dt_1)
         if _L.v_568 ~= tbl_4 then
             v_5 = true
             return
@@ -17197,20 +17245,19 @@ tweenMoveTo = function(arg1, arg2, arg3, arg4)
         elseif not isAnyNoclipActive() then
             enableNoclip(v_3)
         end
-        local v_3 = math.min(arg1, 0.05)
-        local v_4 = 1
-        if 0.04 < arg1 then
-            v_4 = math.clamp(0.04 / arg1, 0.25, 1)
+        local stepDt_3 = math.min(dt_1, 0.05)
+        local scale_4 = 1
+        if 0.04 < dt_1 then
+            scale_4 = math.clamp(0.04 / dt_1, 0.25, 1)
         end
         local Position_5 = arg1.Position
-        local v_6 = Position_1 - Position_5
-        local v_7 = v_7 * v_4 * v_3
-        if v_6.Magnitude <= v_7 + 0.05 then
+        local delta_6 = Position_1 - Position_5
+        local step_7 = v_7 * scale_4 * stepDt_3
+        if delta_6.Magnitude <= step_7 + 0.05 then
             arg1.CFrame = arg2
             v_6 = true
         else
-            local v_8 = arg1
-            v_8.CFrame = CFrame.new(Position_5 + v_6.Unit * v_7) * arg1.CFrame.Rotation
+            arg1.CFrame = CFrame.new(Position_5 + delta_6.Unit * step_7) * arg1.CFrame.Rotation
         end
         arg1.AssemblyLinearVelocity = Vector3.zero
         arg1.AssemblyAngularVelocity = Vector3.zero
@@ -17234,7 +17281,7 @@ tweenMoveTo = function(arg1, arg2, arg3, arg4)
     zeroRootVelocity(arg1)
     return v_6 and not v_5
 end
-getgenv()._YBA_maxTPDist = 12
+_L._env()._YBA_maxTPDist = 12
 _L.fn_572 = function(arg1, arg2)
     if not arg2 then
         arg2 = Vector3.zero
@@ -17266,10 +17313,10 @@ moveCharacterTo = function(arg1, arg2, arg3)
         return false
     end
     local res_5 = v_2:FindFirstChild("HumanoidRootPart")
-    local _YBA_StandFarmCF_7 = getgenv()._YBA_StandFarmCF
+    local _YBA_StandFarmCF_7 = _L._env()._YBA_StandFarmCF
     local v_8 = false
-    if res_5 and _YBA_StandFarmCF_7 and not getgenv()._YBA_directTP and typeof(arg1) == "CFrame" and arg1 == _YBA_StandFarmCF_7 then
-        local _YBA_StandSkySpot_9 = getgenv()._YBA_StandSkySpot
+    if res_5 and _YBA_StandFarmCF_7 and not _L._env()._YBA_directTP and typeof(arg1) == "CFrame" and arg1 == _YBA_StandFarmCF_7 then
+        local _YBA_StandSkySpot_9 = _L._env()._YBA_StandSkySpot
         local v_10 = _YBA_StandSkySpot_9 and _YBA_StandSkySpot_9(res_5.Position)
         if v_10 then
             arg1 = v_10
@@ -17284,12 +17331,12 @@ moveCharacterTo = function(arg1, arg2, arg3)
     if (res_5.Position - v_11.Position).Magnitude < 1 then
         stopMoveTween()
         zeroRootVelocity(res_5)
-        if v_8 and getgenv()._YBA_StandSkyPlatform then
-            getgenv()._YBA_StandSkyPlatform(res_5, arg1)
+        if v_8 and _L._env()._YBA_StandSkyPlatform then
+            _L._env()._YBA_StandSkyPlatform(res_5, arg1)
         end
         return true
     end
-    if getgenv()._YBA_directTP then
+    if _L._env()._YBA_directTP then
         res_5.CFrame = v_11
         zeroRootVelocity(res_5)
         if recordTeleport then
@@ -17309,8 +17356,8 @@ moveCharacterTo = function(arg1, arg2, arg3)
     if res_5 and res_5.Parent then
         zeroRootVelocity(res_5)
     end
-    if v_12 and v_8 and res_5 and res_5.Parent and getgenv()._YBA_StandSkyPlatform then
-        getgenv()._YBA_StandSkyPlatform(res_5, arg1)
+    if v_12 and v_8 and res_5 and res_5.Parent and _L._env()._YBA_StandSkyPlatform then
+        _L._env()._YBA_StandSkyPlatform(res_5, arg1)
     end
     if recordTeleport then
         recordTeleport()
@@ -17318,7 +17365,7 @@ moveCharacterTo = function(arg1, arg2, arg3)
     return v_12
 end
 _L.r_573, _L.r_574 = pcall(function()
-    return identifyexecutor and identifyexecutor()
+    return type(identifyexecutor) == "function" and identifyexecutor() or nil
 end)
 _L.r_574 = _L.r_573 and type(_L.r_574) == "string" and _L.r_574:lower() or ""
 _L.fn_575 = function(...)
@@ -17333,14 +17380,14 @@ _L.fn_576 = function(arg1)
     return v_5
 end
 _L.fn_577 = function()
-    local _tpCooldownUntil_2 = getgenv()._tpCooldownUntil
+    local _tpCooldownUntil_2 = _L._env()._tpCooldownUntil
     if _tpCooldownUntil_2 and tick() < _tpCooldownUntil_2 then
         local wait_3 = task_27.wait
         wait_3(_tpCooldownUntil_2 - tick())
     end
 end
 _L.fn_578 = function()
-    local v_1 = getgenv()
+    local v_1 = _L._env()
     v_1._tpCooldownUntil = tick() + 0.45
 end
 _L.fn_579 = function(arg1)
@@ -17385,7 +17432,7 @@ _L.fn_580 = function()
     end)
 end
 _L.fn_581 = function()
-    local v_2 = getgenv and getgenv()
+    local v_2 = _L._env()
     if v_2 and (v_2._YBA_DisableFPP == true or v_2.DisableFPP == true) then
         return false
     end
@@ -17399,14 +17446,14 @@ _L.fn_581 = function()
 end
 if _L.r_574:find("xeno", 1, true) then
     pcall(function()
-        getgenv()._YBA_FPPBroken = true
+        _L._env()._YBA_FPPBroken = true
     end)
     pcall(function()
         fn_51("fireproximityprompt disabled: not functional on " .. _L.r_574)
     end)
 end
 _L.v_279.noteFPPResult = function(arg1)
-    local v_1 = getgenv and getgenv()
+    local v_1 = _L._env()
     if not v_1 then
         return
     end
@@ -17613,7 +17660,7 @@ activatePrompt = function(arg1, arg2, arg3)
         return true
     end
     local v_9 = arg2
-    if v_9 == nil and v_9 <= 0 or v_9 ~= nil and (v_9 <= 0 and v_9 <= 0 or not (v_9 <= 0) and (1 < v_9 and v_9 <= 0 or not (1 < v_9) and v_9 <= 0)) then
+    if v_9 == nil or v_9 <= 0 then
         v_9 = 0.25
     end
     return _L.fn_582(arg1, v_9)
@@ -17714,7 +17761,7 @@ getRandomFarmRoamCFrame = function(arg1)
         local v_16 = v_4 + math.random() * (v_5 - v_4)
         local v_17 = v_6 + math.random() * (v_7 - v_6)
         local tonumber_18 = tonumber
-        tonumber_18 = tonumber_18(getgenv()._YBA_RoamY)
+        tonumber_18 = tonumber_18(_L._env()._YBA_RoamY)
         if not tonumber_18 then
             tonumber_18 = -10
         end
@@ -17803,9 +17850,9 @@ yba_throttledPredicate = function(arg1, arg2)
     local v_1 = -1000000000
     local v_2 = false
     return function()
-        local v_1 = tick()
-        if arg2 <= v_1 - v_1 then
-            v_1 = v_1
+        local now_1 = tick()
+        if arg2 <= now_1 - v_1 then
+            v_1 = now_1
             local r_2, r_3 = pcall(arg1)
             v_2 = r_2 and r_3 and true or false
         end
@@ -17817,7 +17864,7 @@ yba_itemAppearedPredicate = function()
         if not normalFarmOn then
             return true
         end
-        return findLuckyArrow() and findNearestItem(selectedFarmItems, true) ~= nil or not findLuckyArrow() and findNearestItem(selectedFarmItems, true) ~= nil
+        return (findLuckyArrow() or findNearestItem(selectedFarmItems, true)) ~= nil
     end, 0.5)
 end
 _L.fn_585 = function(arg1)
@@ -17828,7 +17875,7 @@ _L.fn_586 = function(arg1)
     if v_1 then
         local v_2 = getRandomSkyCFrame()
         _L.fn_585(v_2.Position)
-        if getgenv()._YBA_directTP then
+        if _L._env()._YBA_directTP then
             v_1.CFrame = v_2
             v_1.AssemblyLinearVelocity = Vector3.zero
             v_1.AssemblyAngularVelocity = Vector3.zero
@@ -17876,7 +17923,7 @@ travelToInstant = function(arg1)
         return false
     end
     cleanupItemStick()
-    enableMoveNoclip(normalFarmOn and "farm" or SF and SF.standFarmRunning and "stand" or "main")
+    enableMoveNoclip(normalFarmOn and "farm" or _L.tbl_673 and _L.tbl_673.standFarmRunning and "stand" or "main")
     local v_2 = (v_37 and v_37.Character) or (v_36 and v_36.Character)
     if not v_2 then
         local _living = workspace:FindFirstChild("Living")
@@ -17898,7 +17945,7 @@ travelToInstant = function(arg1)
     local v_7 = nil
     local v_8 = false
     if typeof(arg1) == "Vector3" then
-        if getgenv()._YBA_directTP then
+        if _L._env()._YBA_directTP then
             res_5.CFrame = CFrame.new(arg1)
             zeroRootVelocity(res_5)
             return true
@@ -17906,15 +17953,15 @@ travelToInstant = function(arg1)
         enableMoveNoclip(normalFarmOn and "farm" or "main")
         local tweenMoveTo_9 = tweenMoveTo
         local v_10 = res_5
-        return tweenMoveTo_9(v_10, CFrame.new(arg1), moveTweenSpeed, nil)
+        return tweenMoveTo_9(v_10, CFrame.new(arg1), (_L.v_571 or 410), nil)
     elseif typeof(arg1) == "CFrame" then
-        if getgenv()._YBA_directTP then
+        if _L._env()._YBA_directTP then
             res_5.CFrame = arg1
             zeroRootVelocity(res_5)
             return true
         end
         enableMoveNoclip(normalFarmOn and "farm" or "main")
-        return tweenMoveTo(res_5, arg1, moveTweenSpeed, nil)
+        return tweenMoveTo(res_5, arg1, (_L.v_571 or 410), nil)
     elseif typeof(arg1) == "Instance" then
         v_8 = _L.fn_587(arg1)
         if arg1:IsA("BasePart") then
@@ -17940,7 +17987,7 @@ travelToInstant = function(arg1)
         return false
     end
     if not v_8 then
-        if getgenv()._YBA_directTP then
+        if _L._env()._YBA_directTP then
             res_5.CFrame = CFrame.new(v_6.Position)
             zeroRootVelocity(res_5)
             return true
@@ -17948,7 +17995,7 @@ travelToInstant = function(arg1)
             enableMoveNoclip(normalFarmOn and "farm" or "main")
             local tweenMoveTo_11 = tweenMoveTo
             local v_12 = res_5
-            return tweenMoveTo_11(v_12, CFrame.new(v_6.Position), moveTweenSpeed, function()
+            return tweenMoveTo_11(v_12, CFrame.new(v_6.Position), (_L.v_571 or 410), function()
                 return not v_6 or not v_6.Parent or not v_6:IsDescendantOf(workspace)
             end)
         end
@@ -17957,7 +18004,7 @@ travelToInstant = function(arg1)
     if not isItemAvailable(v_7 or v_6) then
         return false
     end
-    local res_16 = tostring(getgenv().InstantMethod or _L.v_65 and _L.v_65("FarmPosMethod", "Up") or "Up"):lower()
+    local res_16 = tostring(_L._env().InstantMethod or _L.v_65 and _L.v_65("FarmPosMethod", "Up") or "Up"):lower()
     local v_17 = 7
     if res_16 == "down" then
         v_17 = -7
@@ -17982,12 +18029,12 @@ travelToInstant = function(arg1)
         if v_6 and (not v_6.Parent or not v_6:IsDescendantOf(workspace)) then
             return true
         end
-        if normalFarmOn == false and standFarmRunning == false and ribFarmRunning == false and shinyFarmRunning == false then
+        if normalFarmOn == false and (not _L.tbl_673 or (_L.tbl_673.standFarmRunning == false and _L.tbl_673.ribFarmRunning == false and _L.tbl_673.shinyFarmRunning == false)) then
             return true
         end
         return false
     end
-    if getgenv()._YBA_directTP then
+    if _L._env()._YBA_directTP then
         res_5.CFrame = v_20
         zeroRootVelocity(res_5)
         if recordTeleport then
@@ -17995,7 +18042,7 @@ travelToInstant = function(arg1)
         end
     else
         enableMoveNoclip(normalFarmOn and "farm" or "main")
-        if not tweenMoveTo(res_5, v_20, moveTweenSpeed, fn_21) or fn_21() then
+        if not tweenMoveTo(res_5, v_20, (_L.v_571 or 410), fn_21) or fn_21() then
             cleanupItemStick()
             zeroRootVelocity(res_5)
             return false
@@ -18034,7 +18081,7 @@ travelToInstant = function(arg1)
         end
     end)
     local insert_23 = table.insert
-    insert_23(getgenv().ItemStickConnections, { conn = res_22 })
+    insert_23(_L._env().ItemStickConnections, { conn = res_22 })
     if v_15 then
         insert_23 = task_27
         insert_23 = insert_23.spawn
@@ -18045,25 +18092,25 @@ travelToInstant = function(arg1)
             end
             task_27.wait(0.1)
             local v_2 = os.clock()
-            v_2 = v_2 - (getgenv()._YBA_ManualPickupAt or 0)
+            v_2 = v_2 - (_L._env()._YBA_ManualPickupAt or 0)
             if v_2 < 10 then
                 return
             end
-            v_2 = getgenv
+            v_2 = _L._env
             v_2 = v_2()
             v_2 = v_2._YBA_BgFppToken
             if not v_2 then
                 v_2 = 0
             end
             v_2 = v_2 + 1
-            getgenv()._YBA_BgFppToken = v_2
+            _L._env()._YBA_BgFppToken = v_2
             local v_3 = tick()
-            while v_6 and v_6.Parent and isItemAvailable(v_7 or v_6) and not _L.v_183 and not getgenv()._YBA_SellingBusy do
-                if getgenv()._YBA_BgFppToken ~= v_2 then
+            while v_6 and v_6.Parent and isItemAvailable(v_7 or v_6) and not _L.v_183 and not _L._env()._YBA_SellingBusy do
+                if _L._env()._YBA_BgFppToken ~= v_2 then
                     break
                 end
                 local v_4 = os.clock()
-                v_4 = v_4 - (getgenv()._YBA_ManualPickupAt or 0)
+                v_4 = v_4 - (_L._env()._YBA_ManualPickupAt or 0)
                 if v_4 < 10 then
                     break
                 end
@@ -18085,17 +18132,17 @@ travelToInstant = function(arg1)
     insert_23 = true
     return insert_23
 end
-getgenv()._YBA_LagUntil = 0
+_L._env()._YBA_LagUntil = 0
 waitForLagSettle = function()
     local v_1 = tick()
-    while getgenv()._YBA_LagUntil and v_2 < 0 and v_2 < 1.5 or not getgenv()._YBA_LagUntil and v_2 < 0 and v_2 < 1.5 do
+    while (tonumber(_L._env()._YBA_LagUntil) or 0) > tick() and (tick() - v_1) < 1.5 do
         task_27.wait(0.05)
     end
 end
 pcall(function()
     game:GetService("RunService").Heartbeat:Connect(function(arg1)
         if 0.25 < arg1 then
-            local v_1 = getgenv()
+            local v_1 = _L._env()
             local v_2 = tick()
             v_2 = v_2 + math.min(arg1, 1.5)
             v_1._YBA_LagUntil = v_2
@@ -18142,7 +18189,7 @@ collectSingleItemNormal = function(arg1)
         _L.v_206(0.5)
         return false
     end
-    if _L.v_207() or _L.v_183 or getgenv()._YBA_SellingBusy then
+    if _L.v_207() or _L.v_183 or _L._env()._YBA_SellingBusy then
         return false
     end
     if not isItemAvailable(arg1) then
@@ -18156,35 +18203,35 @@ collectSingleItemNormal = function(arg1)
         _L.v_206(0.5)
         return false
     end
-    if _L.v_207() or _L.v_183 or getgenv()._YBA_SellingBusy then
+    if _L.v_207() or _L.v_183 or _L._env()._YBA_SellingBusy then
         return false
     end
     local v_1 = os.clock()
-    if not getgenv()._lastItemTarget or getgenv()._lastItemTarget ~= arg1 then
-        getgenv()._lastItemTarget = arg1
-        getgenv()._lastItemTargetTime = v_1
-        getgenv()._lastItemTargetAttempts = 1
+    if not _L._env()._lastItemTarget or _L._env()._lastItemTarget ~= arg1 then
+        _L._env()._lastItemTarget = arg1
+        _L._env()._lastItemTargetTime = v_1
+        _L._env()._lastItemTargetAttempts = 1
     else
-        local v_2 = getgenv()
-        v_2._lastItemTargetAttempts = (getgenv()._lastItemTargetAttempts or 1) + 1
-        v_2 = getgenv
+        local v_2 = _L._env()
+        v_2._lastItemTargetAttempts = (_L._env()._lastItemTargetAttempts or 1) + 1
+        v_2 = _L._env
         v_2 = v_2()
         v_2 = v_2._lastItemTargetTime
-        v_2 = v_1 - v_2
-        if 8 < v_2 or 5 < v_2 then
+        local elapsed_2 = v_1 - (tonumber(v_2) or v_1)
+        if 8 < elapsed_2 or 5 < (_L._env()._lastItemTargetAttempts or 0) then
             v_2 = warn
             v_2("[Farm] Stuck on item for 8s / 5 attempts. Temporarily ignoring for 15s...")
-            v_2 = getgenv
+            v_2 = _L._env
             v_2 = v_2()
-            v_2._blacklistedItems = getgenv()._blacklistedItems or {}
-            v_2 = getgenv
+            v_2._blacklistedItems = _L._env()._blacklistedItems or {}
+            v_2 = _L._env
             v_2 = v_2()
             v_2 = v_2._blacklistedItems
             v_2[arg1] = v_1 + 15
-            v_2 = getgenv
+            v_2 = _L._env
             v_2 = v_2()
             v_2._lastItemTarget = nil
-            v_2 = getgenv
+            v_2 = _L._env
             v_2 = v_2()
             v_2._lastItemTargetAttempts = 0
             v_2 = cleanupItemStick
@@ -18194,15 +18241,13 @@ collectSingleItemNormal = function(arg1)
         end
     end
     local r_3, r_4, r_5 = getItemComponents(arg1)
-    if not r_3 or not r_4 then
-        if r_3 and not r_4 or not r_3 and not r_4 then
-            r_4 = arg1:FindFirstChildWhichIsA("ProximityPrompt", true)
-        end
+    if not r_4 then
+        r_4 = arg1:FindFirstChildWhichIsA("ProximityPrompt", true)
     end
     if not r_3 or not r_4 or not isItemAvailable(arg1) then
         return false
     end
-    local _YBA_FS_7 = getgenv()._YBA_FS
+    local _YBA_FS_7 = _L._env()._YBA_FS
     if _YBA_FS_7 then
         local setStatus_8 = _YBA_FS_7.setStatus
         setStatus_8("Collecting " .. tostring(r_5 or "item"))
@@ -18210,7 +18255,7 @@ collectSingleItemNormal = function(arg1)
     _YBA_FS_7 = _L.v_192
     _YBA_FS_7 = _YBA_FS_7(0.35)
     local v_9 = nil
-    if instantPickup then
+    if _L.v_294 then
         v_9 = instantTravelTo(r_3)
     else
         v_9 = travelToInstant(r_3)
@@ -18219,7 +18264,7 @@ collectSingleItemNormal = function(arg1)
         cleanupItemStick()
         return false
     end
-    local v_10 = getgenv()
+    local v_10 = _L._env()
     v_10._YBA_ManualPickupAt = os.clock()
     v_10 = task_27
     v_10 = v_10.wait
@@ -18229,12 +18274,9 @@ collectSingleItemNormal = function(arg1)
         v_10 = waitForLagSettle
         v_10()
     end
-    v_10 = _L.v_183
-    if v_10 or v_10 or v_10 or not v_10 then
-        v_10 = cleanupItemStick
-        v_10()
-        v_10 = false
-        return v_10
+    if _L.v_183 or _L._env()._YBA_SellingBusy or _L.v_207() or not isItemAvailable(arg1) then
+        cleanupItemStick()
+        return false
     end
     v_10 = v_37
     v_10 = v_10.Character
@@ -18265,7 +18307,7 @@ collectSingleItemNormal = function(arg1)
                 v_12 = true
                 break
             end
-            if not (not _L.v_183 and not getgenv()._YBA_SellingBusy) then
+            if not (not _L.v_183 and not _L._env()._YBA_SellingBusy) then
                 break
             end
             if _L.v_207() then
@@ -18278,14 +18320,15 @@ collectSingleItemNormal = function(arg1)
     elseif v_13 and isItemAvailable(arg1) and not _L.v_207() then
         _L.v_279.noteFPPResult(false)
     end
-    if not v_12 and isItemAvailable(arg1) and not _L.v_183 and not getgenv()._YBA_SellingBusy and not _L.v_207() then
+    if not v_12 and isItemAvailable(arg1) and not _L.v_183 and not _L._env()._YBA_SellingBusy and not _L.v_207() then
         focusItemCam(r_3)
-        local v_20 = getgenv()
+        local v_20 = _L._env()
         v_20._YBA_ManualPickupAt = os.clock()
         v_20 = emulateHoldE
         local r_21, r_22 = v_20(r_4, 0.25)
         local v_23 = tick()
-        while r_22 and (2.5 and tick() - v_23 < 0.8 and isItemAvailable(arg1) and not _L.v_207() or not 2.5 and tick() - v_23 < 0.8 and isItemAvailable(arg1) and not _L.v_207()) or not r_22 and tick() - v_23 < 0.8 and isItemAvailable(arg1) and not _L.v_207() do
+        local holdWait_22 = type(r_22) == "number" and math.max(0.8, r_22 + 0.6) or (r_22 and 2.5 or 0.8)
+        while tick() - v_23 < holdWait_22 and isItemAvailable(arg1) and not _L.v_207() do
             task_27.wait(0.05)
         end
         if isItemAvailable(arg1) and not _L.v_207() then
@@ -18302,7 +18345,7 @@ collectSingleItemNormal = function(arg1)
     cleanupItemStick()
     local v_24 = not isItemAvailable(arg1)
     if v_24 then
-        local _YBA_FS_25 = getgenv()._YBA_FS
+        local _YBA_FS_25 = _L._env()._YBA_FS
         if _YBA_FS_25 then
             _YBA_FS_25.bump("picked")
         end
@@ -18340,14 +18383,14 @@ farmItemByName = function(arg1, arg2, arg3, arg4)
                     local pairs_10 = pairs
                     local r_11, r_12, r_13 = pairs_10(v_7:GetChildren())
                     local v_14 = nil
-                    for k_15, v_16 in r_11 do
+                    for k_15, v_16 in r_11, r_12, r_13 do
                         repeat
-                            if getgenv()._blacklistedItems and getgenv()._blacklistedItems[v_16] then
+                            if _L._env()._blacklistedItems and _L._env()._blacklistedItems[v_16] then
                                 local v_17 = os.clock()
-                                if v_17 < (getgenv()._blacklistedItems[v_16] or 0) then
+                                if v_17 < (_L._env()._blacklistedItems[v_16] or 0) then
                                     break
                                 end
-                                v_17 = getgenv
+                                v_17 = _L._env
                                 v_17 = v_17()
                                 v_17 = v_17._blacklistedItems
                                 v_17[v_16] = nil
@@ -18398,7 +18441,7 @@ farmItemByName = function(arg1, arg2, arg3, arg4)
                         r_13 = v_37
                         r_13 = r_13.Backpack
                         local r_22, r_23, r_24 = r_12(r_13:GetChildren())
-                        for k_25, v_26 in r_22 do
+                        for k_25, v_26 in r_22, r_23, r_24 do
                             if v_26.Name == arg1 or _L.v_281 and _L.v_281(v_26.Name) == v_5 then
                                 r_11 = r_11 + 1
                             end
@@ -18411,7 +18454,7 @@ farmItemByName = function(arg1, arg2, arg3, arg4)
                             r_23 = v_37
                             r_23 = r_23.Character
                             r_22, r_23, r_24 = r_22(r_23:GetChildren())
-                            for k_28, v_29 in r_22 do
+                            for k_28, v_29 in r_22, r_23, r_24 do
                                 v_27 = v_29.Name
                                 if v_27 == arg1 or v_27 and v_27 == v_5 then
                                     r_11 = r_11 + 1
@@ -18426,7 +18469,7 @@ farmItemByName = function(arg1, arg2, arg3, arg4)
                         r_24 = v_37
                         r_24 = r_24.Backpack
                         local r_30, r_31, r_32 = r_23(r_24:GetChildren())
-                        for k_33, v_34 in r_30 do
+                        for k_33, v_34 in r_30, r_31, r_32 do
                             if v_34.Name == arg1 or _L.v_281 and _L.v_281(v_34.Name) == v_5 then
                                 r_22 = r_22 + 1
                             end
@@ -18438,7 +18481,7 @@ farmItemByName = function(arg1, arg2, arg3, arg4)
                             r_31 = v_37
                             r_31 = r_31.Character
                             r_30, r_31, r_32 = r_30(r_31:GetChildren())
-                            for k_35, v_36 in r_30 do
+                            for k_35, v_36 in r_30, r_31, r_32 do
                                 if v_36.Name == arg1 or _L.v_281 and _L.v_281(v_36.Name) == v_5 then
                                     r_22 = r_22 + 1
                                 end
@@ -18464,7 +18507,7 @@ selectedFarmItems = (function()
     if type(v_1) == "table" then
         local r_2, r_3, r_4 = ipairs(v_1)
         local tbl_5 = {}
-        for k_6, v_7 in r_2 do
+        for k_6, v_7 in r_2, r_3, r_4 do
             if type(v_7) == "string" then
                 table.insert(tbl_5, v_7)
             end
@@ -18521,7 +18564,8 @@ _L.fn_589 = function(arg1, arg2)
             focusItemCam(arg1.Parent or arg2)
             local r_13, r_14 = emulateHoldE(arg1, 0.25)
             local v_15 = os.clock()
-            while r_14 and (2.5 and os.clock() - v_15 < 0.8 and arg2.Parent and arg2:FindFirstChild("ProximityPrompt") or not 2.5 and os.clock() - v_15 < 0.8 and arg2.Parent and arg2:FindFirstChild("ProximityPrompt")) or not r_14 and os.clock() - v_15 < 0.8 and arg2.Parent and arg2:FindFirstChild("ProximityPrompt") do
+            local holdWait_14 = type(r_14) == "number" and math.max(0.8, r_14 + 0.6) or (r_14 and 2.5 or 0.8)
+            while os.clock() - v_15 < holdWait_14 and arg2.Parent and arg2:FindFirstChild("ProximityPrompt") do
                 task_27.wait(0.05)
             end
         end
@@ -18562,7 +18606,7 @@ _L.v_591 = function()
     if type(v_1) == "table" then
         local r_2, r_3, r_4 = ipairs(v_1)
         local tbl_5 = {}
-        for k_6, v_7 in r_2 do
+        for k_6, v_7 in r_2, r_3, r_4 do
             if type(v_7) == "string" and not tostring(v_7):lower():find("lucky") then
                 table.insert(tbl_5, v_7)
             end
@@ -18591,7 +18635,7 @@ _L.v_591 = function(arg1, arg2, arg3)
     end
     local tbl_8 = {}
     local tbl_9 = {}
-    for k_10, v_11 in r_4 do
+    for k_10, v_11 in r_4, r_5, r_6 do
         tbl_9[v_11] = true
         tbl_9[_L.v_281 and _L.v_281(v_11) or v_11] = true
     end
@@ -18601,11 +18645,11 @@ _L.v_591 = function(arg1, arg2, arg3)
     for i_12 = r_4, r_5, r_6 do
         if i_12 == 2 then
             pcall(function()
-                local _blacklistedItems_1 = getgenv()._blacklistedItems
+                local _blacklistedItems_1 = _L._env()._blacklistedItems
                 if type(_blacklistedItems_1) == "table" then
                     local v_2 = os.clock()
                     local r_3, r_4, r_5 = pairs(_blacklistedItems_1)
-                    for k_6, v_7 in r_3 do
+                    for k_6, v_7 in r_3, r_4, r_5 do
                         local v_8 = false
                         pcall(function()
                             if not k_6.Parent or not k_6:IsDescendantOf(workspace) then
@@ -18625,14 +18669,14 @@ _L.v_591 = function(arg1, arg2, arg3)
         local pairs_16 = pairs
         local r_17, r_18, r_19 = pairs_16(v_2:GetChildren())
         local v_20 = nil
-        for k_21, v_22 in r_17 do
+        for k_21, v_22 in r_17, r_18, r_19 do
             repeat
-                if i_12 == 1 and getgenv()._blacklistedItems and getgenv()._blacklistedItems[v_22] then
-                    if v_15 < getgenv()._blacklistedItems[v_22] then
+                if i_12 == 1 and _L._env()._blacklistedItems and _L._env()._blacklistedItems[v_22] then
+                    if v_15 < _L._env()._blacklistedItems[v_22] then
                         fn_7("blacklisted")
                         break
                     else
-                        getgenv()._blacklistedItems[v_22] = nil
+                        _L._env()._blacklistedItems[v_22] = nil
                     end
                 end
                 local r_23, r_24, r_25 = getItemComponents(v_22)
@@ -18652,7 +18696,8 @@ _L.v_591 = function(arg1, arg2, arg3)
                         fn_7("at limit (sell blacklist)")
                         break
                     end
-                    local v_29 = not v_3 or _L.v_281 and (_L.v_281(r_25) and true or not _L.v_281(r_25) and (tbl_9[r_25] == true or tbl_9[r_25] == true or tbl_9["Lucky Arrow"] == true and (r_25 == "Lucky Arrow" or v_22.Name and v_22.Name:find("Lucky Arrow") ~= nil or not v_22.Name and v_22.Name:find("Lucky Arrow") ~= nil))) or not _L.v_281 and (tbl_9[r_25] == true or tbl_9[r_25] == true or tbl_9["Lucky Arrow"] == true and (r_25 == "Lucky Arrow" or v_22.Name and v_22.Name:find("Lucky Arrow") ~= nil or not v_22.Name and v_22.Name:find("Lucky Arrow") ~= nil))
+                    local norm_29 = _L.v_281 and _L.v_281(r_25) or nil
+                    local v_29 = not v_3 or tbl_9[r_25] == true or (norm_29 and tbl_9[norm_29] == true) or (tbl_9["Lucky Arrow"] == true and (r_25 == "Lucky Arrow" or (v_22.Name and v_22.Name:find("Lucky Arrow") ~= nil)))
                     if not v_29 then
                         fn_7("not selected")
                     end
@@ -18723,7 +18768,7 @@ _L.v_592 = function()
         findNearestItem(selectedFarmItems, true, tbl_4)
         local r_5, r_6, r_7 = pairs(tbl_4)
         local tbl_8 = {}
-        for k_9, v_10 in r_5 do
+        for k_9, v_10 in r_5, r_6, r_7 do
             tbl_8[#tbl_8 + 1] = k_9 .. "=" .. v_10
         end
         r_5 = table
@@ -18752,7 +18797,7 @@ _L.v_592 = function()
     local fn_5 = function(arg1)
         if arg1 and arg1:IsA("Tool") then
             local res_1 = tostring(arg1.Name):lower()
-            if res_1:find("candy", 1, true) or res_1:find("конфет", 1, true) or res_1:find("леден", 1, true) or isCandyItem and (isCandyItem(arg1) or isCandyItem(arg1.Name)) then
+            if res_1:find("candy", 1, true) or res_1:find("конфет", 1, true) or res_1:find("леден", 1, true) or (_L.v_279 and _L.v_279.isCandyItem and (_L.v_279.isCandyItem(arg1) or _L.v_279.isCandyItem(arg1.Name))) then
                 v_2 = v_2 + 1
             end
         end
@@ -18761,14 +18806,14 @@ _L.v_592 = function()
     if v_3 then
         local ipairs_7 = ipairs
         local r_8, r_9, r_10 = ipairs_7(v_3:GetChildren())
-        for k_11, v_12 in r_8 do
+        for k_11, v_12 in r_8, r_9, r_10 do
             fn_5(v_12)
         end
     end
     if v_4 then
         local ipairs_13 = ipairs
         local r_14, r_15, r_16 = ipairs_13(v_4:GetChildren())
-        for k_17, v_18 in r_14 do
+        for k_17, v_18 in r_14, r_15, r_16 do
             fn_5(v_18)
         end
     end
@@ -18793,7 +18838,7 @@ _L.v_592 = function()
         local huge_9 = math.huge
         local ipairs_10 = ipairs
         local r_11, r_12, r_13 = ipairs_10(res_4:GetChildren())
-        for k_14, v_15 in r_11 do
+        for k_14, v_15 in r_11, r_12, r_13 do
             if fn_7(v_15) then
                 local Magnitude_16 = (v_15:GetPivot().Position - v_6).Magnitude
                 if Magnitude_16 < huge_9 then
@@ -18806,7 +18851,7 @@ _L.v_592 = function()
     if not v_5 then
         local ipairs_17 = ipairs
         local r_18, r_19, r_20 = ipairs_17(workspace:GetDescendants())
-        for k_21, v_22 in r_18 do
+        for k_21, v_22 in r_18, r_19, r_20 do
             if fn_7(v_22) then
                 v_5 = v_22
                 break
@@ -18868,7 +18913,7 @@ _L.v_592 = function(arg1, arg2)
         end
         local ipairs_10 = ipairs
         local r_11, r_12, r_13 = ipairs_10(v_9:GetDescendants())
-        for k_14, v_15 in r_11 do
+        for k_14, v_15 in r_11, r_12, r_13 do
             if v_15:IsA("GuiButton") and v_15.Visible then
                 local v_16 = _L.v_280
                 local tostring_17 = tostring
@@ -18947,7 +18992,7 @@ _L.v_592 = function(arg1)
     if v_3 then
         local ipairs_4 = ipairs
         local r_5, r_6, r_7 = ipairs_4(v_3:GetChildren())
-        for k_8, v_9 in r_5 do
+        for k_8, v_9 in r_5, r_6, r_7 do
             if v_9:IsA("GuiObject") and jackIsShown(v_9) then
                 local v_10 = v_9:IsA("GuiButton") and v_9 or v_9:FindFirstChildWhichIsA("GuiButton", true)
                 if v_10 then
@@ -18960,7 +19005,7 @@ _L.v_592 = function(arg1)
                     fn_12(v_9)
                     local ipairs_13 = ipairs
                     local r_14, r_15, r_16 = ipairs_13(v_9:GetDescendants())
-                    for k_17, v_18 in r_14 do
+                    for k_17, v_18 in r_14, r_15, r_16 do
                         fn_12(v_18)
                     end
                     r_14 = _L.v_280
@@ -18990,7 +19035,7 @@ _L.v_592 = function(arg1)
     end
     local ipairs_2 = ipairs
     local r_3, r_4, r_5 = ipairs_2(arg1:GetDescendants())
-    for k_6, v_7 in r_3 do
+    for k_6, v_7 in r_3, r_4, r_5 do
         if v_7:IsA("TextButton") and v_7.Name ~= "ClickContinue" and jackIsShown(v_7) then
             local v_8 = _L.v_280
             v_8 = v_8(tostring(v_7.Text or ""))
@@ -19005,11 +19050,11 @@ jackLooseButtons = _L.v_592
 _L.v_592 = function(arg1, arg2, arg3)
     local fn_1 = function(arg1)
         local r_1, r_2, r_3 = ipairs(arg1)
-        for k_4, v_5 in r_1 do
+        for k_4, v_5 in r_1, r_2, r_3 do
             if v_5.txt:find(arg2, 1, true) then
                 local r_6, r_7, r_8 = ipairs(arg3 or {})
                 local v_9 = false
-                for k_10, v_11 in r_6 do
+                for k_10, v_11 in r_6, r_7, r_8 do
                     if v_5.txt:find(v_11, 1, true) then
                         v_9 = true
                         break
@@ -19056,7 +19101,7 @@ _L.v_592 = function(arg1)
     end
     local ipairs_1 = ipairs
     local r_2, r_3, r_4 = ipairs_1(arg1:GetDescendants())
-    for k_5, v_6 in r_2 do
+    for k_5, v_6 in r_2, r_3, r_4 do
         if v_6:IsA("TextLabel") and jackIsShown(v_6) then
             local v_7 = _L.v_280
             v_7 = v_7(jackPlainText(v_6))
@@ -19078,7 +19123,7 @@ _L.v_592 = function(arg1, arg2)
             return v_2
         end
         task_27.wait(0.08)
-    until arg2 and 1.2 <= tick() - v_1 or not arg2 and 1.2 <= tick() - v_1
+    until (tonumber(arg2) or 1.2) <= tick() - v_1
     return nil
 end
 jackWaitPoints = _L.v_592
@@ -19300,9 +19345,9 @@ _L.v_592 = function(arg1)
             v_3 = jackLooseButtons(arg1)
         end
         local r_4, r_5, r_6 = ipairs(v_3)
-        for k_7, v_8 in r_4 do
+        for k_7, v_8 in r_4, r_5, r_6 do
             local r_9, r_10, r_11 = ipairs(tbl_1)
-            for k_12, v_13 in r_9 do
+            for k_12, v_13 in r_9, r_10, r_11 do
                 if v_8.txt:find(v_13, 1, true) then
                     return v_8.btn, v_3
                 end
@@ -19312,11 +19357,11 @@ _L.v_592 = function(arg1)
         r_5 = ipairs
         r_6 = v_3
         local r_14, r_15, r_16 = r_5(r_6)
-        for k_17, v_18 in r_14 do
+        for k_17, v_18 in r_14, r_15, r_16 do
             local v_19
             if v_18.txt:match("^no[%p%s]*$") == nil then
                 local r_20, r_21, r_22 = ipairs(tbl_2)
-                for k_23, v_24 in r_20 do
+                for k_23, v_24 in r_20, r_21, r_22 do
                     if v_18.txt:find(v_24, 1, true) then
                         v_19 = true
                         break
@@ -19376,7 +19421,7 @@ _L.v_592 = function(arg1)
         pcall(function()
             local r_1, r_2, r_3 = ipairs(v_17 or {})
             local tbl_4 = {}
-            for k_5, v_6 in r_1 do
+            for k_5, v_6 in r_1, r_2, r_3 do
                 local v_7 = #tbl_4 + 1
                 tbl_4[v_7] = "'" .. tostring(v_6.txt):sub(1, 32) .. "'"
             end
@@ -19497,7 +19542,7 @@ _L.v_593 = function()
     if v_3 then
         local ipairs_6 = ipairs
         local r_7, r_8, r_9 = ipairs_6(v_3:GetChildren())
-        for k_10, v_11 in r_7 do
+        for k_10, v_11 in r_7, r_8, r_9 do
             if v_11:IsA("Tool") and v_11.Name == "Redeemed Lucky Arrow" then
                 v_2 = v_2 + 1
             end
@@ -19506,7 +19551,7 @@ _L.v_593 = function()
     if v_4 then
         local ipairs_12 = ipairs
         local r_13, r_14, r_15 = ipairs_12(v_4:GetChildren())
-        for k_16, v_17 in r_13 do
+        for k_16, v_17 in r_13, r_14, r_15 do
             if v_17:IsA("Tool") and v_17.Name == "Redeemed Lucky Arrow" then
                 v_2 = v_2 + 1
             end
@@ -19927,7 +19972,7 @@ _L.fn_609 = function(arg1, arg2, arg3, arg4)
     local v_3 = nil
     if arg4 then
         local v_5 = tostring(game.JobId or "")
-        if v_1 and tostring(v_1.server or "") == v_4 then
+        if v_1 and tostring(v_1.server or "") == v_5 then
             v_3 = v_1
         else
             local tbl_6 = { server = v_5 }
@@ -19947,7 +19992,7 @@ _L.fn_609 = function(arg1, arg2, arg3, arg4)
         tbl_7.ts = tonumber(arg3) or tick()
         tbl_7.reason = tostring(arg2 or "active")
         v_3 = tbl_7
-        if v_1 and tbl_7 and tbl_7 ~= tostring(arg1) and (tbl_7 and true or not tbl_7 and tbl_7 < _L.v_606) then
+        if v_1 and v_1.target and tostring(v_1.target) ~= tostring(arg1) and ((tonumber(v_1.time) and (v_2 - tonumber(v_1.time)) < _L.v_606) or (tonumber(v_1.ts) and (tick() - tonumber(v_1.ts)) < _L.v_606)) then
             tbl_7 = v_1.target
             local targetTs_8 = v_1.targetTs
             v_3.targetTime = v_1.targetTime
@@ -19982,8 +20027,8 @@ end
 _L.fn_610 = function()
     local tbl_1 = {}
     if type(listfiles) ~= "function" or type(readfile) ~= "function" then
-        if getgenv and not getgenv()._YBA_NoListfilesLogged then
-            getgenv()._YBA_NoListfilesLogged = true
+        if _L._env and not _L._env()._YBA_NoListfilesLogged then
+            _L._env()._YBA_NoListfilesLogged = true
             fn_51("ServerHop: listfiles/readfile missing - accounts on this PC cannot see each other's servers (only the shared RAILhub list helps)")
         end
         return tbl_1
@@ -19994,7 +20039,7 @@ _L.fn_610 = function()
     end
     local v_4 = os.time()
     local r_5, r_6, r_7 = ipairs(r_3)
-    for k_8, v_9 in r_5 do
+    for k_8, v_9 in r_5, r_6, r_7 do
         if type(v_9) == "string" then
             local r_10, r_11 = pcall(readfile, v_9)
             if r_10 and type(r_11) == "string" and r_11 ~= "" then
@@ -20039,7 +20084,7 @@ task_27.spawn(function()
                 local v_4 = _L.fn_610()[v_1]
                 if v_4 then
                     local r_5, r_6, r_7 = ipairs(v_4)
-                    for k_8, v_9 in r_5 do
+                    for k_8, v_9 in r_5, r_6, r_7 do
                         if tostring(v_9.account or "") == v_2 then
                             v_3 = v_9
                             break
@@ -20049,12 +20094,12 @@ task_27.spawn(function()
                 local v_10 = _L.fn_609(v_1, v_3 and v_3.reason or "active", v_3 and v_3.ts or nil)
                 local v_13 = tonumber(v_10 and v_10.ts) or math.huge
                 local v_14 = v_10 and true or false
-                if serverHopFarmEnabled and serverHopToRandom and not _L.v_77 and getgenv()._YBA_DupeHoppedJob ~= v_1 then
+                if serverHopFarmEnabled and serverHopToRandom and not _L.v_77 and _L._env()._YBA_DupeHoppedJob ~= v_1 then
                     local v_15 = os.time()
                     local ipairs_16 = ipairs
                     local r_17, r_18, r_19 = ipairs_16(game:GetService("Players"):GetPlayers())
                     local tbl_20 = {}
-                    for k_21, v_22 in r_17 do
+                    for k_21, v_22 in r_17, r_18, r_19 do
                         if v_22 ~= res_34.LocalPlayer then
                             local Name_23 = v_22.Name
                             Name_23 = Name_23 .. "#" .. tostring(v_22.UserId)
@@ -20068,7 +20113,7 @@ task_27.spawn(function()
                         r_18 = ipairs
                         r_19 = r_17
                         local r_24, r_25, r_26 = r_18(r_19)
-                        for k_27, v_28 in r_24 do
+                        for k_27, v_28 in r_24, r_25, r_26 do
                             local v_29 = tostring(v_28.account or "")
                             local v_30 = tonumber(v_28.ts) or math.huge
                             local v_31 = false
@@ -20079,7 +20124,7 @@ task_27.spawn(function()
                                 v_31 = v_32 < tostring(v_2)
                             end
                             if v_29 ~= v_2 and v_15 - tonumber(v_28.time or 0) < 120 and tbl_20[v_29] and v_31 then
-                                getgenv()._YBA_DupeHoppedJob = v_1
+                                _L._env()._YBA_DupeHoppedJob = v_1
                                 local v_33 = fn_51
                                 v_33("ServerHop: duplicate account on this server (" .. tostring(tbl_20[v_29]) .. "), re-hopping away")
                                 v_33 = type
@@ -20089,7 +20134,7 @@ task_27.spawn(function()
                                     local v_34 = _L.fn_249
                                     v_33(v_34, "Server Hop", "Duplicate account on server (" .. tostring(tbl_20[v_29]) .. ")! Re-hopping...")
                                 end
-                                v_33 = getgenv
+                                v_33 = _L._env
                                 v_33 = v_33()
                                 v_33._YBA_HopManualUntil = tick() + 120
                                 v_33 = task_27
@@ -20134,7 +20179,7 @@ _L.tbl_611.recentList = function()
             if v_3 == "table" then
                 v_3 = ipairs
                 local r_4, r_5, r_6 = v_3(JSONDecode_2)
-                for k_7, v_8 in r_4 do
+                for k_7, v_8 in r_4, r_5, r_6 do
                     if type(v_8) == "string" and v_8 ~= "" then
                         tbl_1[#tbl_1 + 1] = v_8
                     end
@@ -20148,7 +20193,7 @@ _L.tbl_611.recentSet = function()
     local ipairs_1 = ipairs
     local r_2, r_3, r_4 = ipairs_1(_L.tbl_611.recentList())
     local tbl_5 = {}
-    for k_6, v_7 in r_2 do
+    for k_6, v_7 in r_2, r_3, r_4 do
         tbl_5[v_7] = true
     end
     return tbl_5
@@ -20192,18 +20237,15 @@ _L.tbl_611.onLeave = function(arg1)
     _L.tbl_611.remember(arg1)
 end
 _L.fn_612 = function()
-    return syn and syn.request or http and http.request or fluxus and fluxus.request or krnl and krnl.request or delta and delta.request or identifyexecutor and (http_request or request) or http_request or request
+    return _L._getHttpReq()
 end
 _L.fn_613 = function(arg1)
     local tbl_1 = {}
     local insert_2 = table.insert
     local v_3 = tbl_1
     insert_2(v_3, ("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=%s&limit=100"):format(game.PlaceId, arg1))
-    insert_2 = getgenv
-    insert_2 = insert_2 and insert_2 or 0
-    v_3 = os
-    v_3 = v_3.clock
-    v_3 = v_3()
+    insert_2 = tonumber(_L._env()._YBA_RoProxyDownUntil) or 0
+    v_3 = os.clock()
     if insert_2 <= v_3 then
         v_3 = table
         v_3 = v_3.insert
@@ -20217,7 +20259,7 @@ _L.fn_614 = function(arg1, arg2)
     if not v_1 then
         return nil
     end
-    local v_2 = getgenv()
+    local v_2 = _L._env()
     v_2._YBA_HopBackoff = v_2._YBA_HopBackoff or {}
     local v_3 = arg1:find("roproxy", 1, true) and "roproxy" or "roblox"
     if os.clock() < (v_2._YBA_HopBackoff[v_3] or 0) then
@@ -20279,7 +20321,7 @@ _L.fn_617 = function(arg1, arg2)
         v_11 = ipairs
         v_12 = tbl_10
         v_11, v_12, v_13 = v_11(v_12)
-        for k_15, v_16 in v_11 do
+        for k_15, v_16 in v_11, v_12, v_13 do
             local v_17 = _L.fn_614(v_3[v_16], v_2)
             if v_17 then
                 local r_18, r_19 = pcall(function()
@@ -20288,14 +20330,13 @@ _L.fn_617 = function(arg1, arg2)
                 if r_18 and r_19 and r_19.data and type(r_19.data) == "table" then
                     v_9 = r_19
                     v_4 = v_16
-                    if v_3[v_16]:find("roproxy", 1, true) and getgenv then
-                        getgenv()._YBA_RoProxyDownUntil = 0
+                    if v_3[v_16]:find("roproxy", 1, true) then
+                        _L._env()._YBA_RoProxyDownUntil = 0
                     end
                     break
                 end
-            elseif v_3[v_16]:find("roproxy", 1, true) and getgenv then
-                local v_20 = getgenv()
-                v_20._YBA_RoProxyDownUntil = os.clock() + 300
+            elseif v_3[v_16]:find("roproxy", 1, true) then
+                _L._env()._YBA_RoProxyDownUntil = os.clock() + 300
             end
         end
         if not v_9 then
@@ -20304,7 +20345,7 @@ _L.fn_617 = function(arg1, arg2)
         v_11 = ipairs
         v_12 = v_9.data
         v_11, v_12, v_13 = v_11(v_12)
-        for k_21, v_22 in v_11 do
+        for k_21, v_22 in v_11, v_12, v_13 do
             local v_23 = v_22 and v_22.id and tostring(v_22.id)
             if v_22 and v_23 and v_23 ~= tostring(game.JobId) and v_22.playing and v_22.maxPlayers and v_22.playing < v_22.maxPlayers and 0 < v_22.playing then
                 table.insert(tbl_1, v_22)
@@ -20335,7 +20376,7 @@ _L.fn_618 = function()
         local r_5, r_6 = pcall(listfiles, _L.v_607)
         if r_5 and type(r_6) == "table" then
             local r_7, r_8, r_9 = ipairs(r_6)
-            for k_10, v_11 in r_7 do
+            for k_10, v_11 in r_7, r_8, r_9 do
                 if type(v_11) == "string" then
                     v_3 = string
                     v_3 = v_3.char
@@ -20382,7 +20423,7 @@ _L.fn_618 = function()
         return tbl_2
     end
     local r_20, r_21, r_22 = pairs(r_19)
-    for k_23, v_24 in r_20 do
+    for k_23, v_24 in r_20, r_21, r_22 do
         local v_26 = tonumber(v_24)
         if v_26 and v_1 < v_26 then
             tbl_2[tostring(k_23)] = v_26
@@ -20401,14 +20442,14 @@ _L.v_619 = function(arg1, arg2)
     end
     local v_6 = os.clock()
     local v_7 = nil
-    if arg2 and not v_1 or not arg2 and (_L.tbl_615.list and (_L.tbl_615.placeId == game.PlaceId and (os.clock() - _L.tbl_615.time < _L.v_616 and not v_2 or not (os.clock() - _L.tbl_615.time < _L.v_616) and not v_3) or _L.tbl_615.placeId ~= game.PlaceId and not v_4) or not _L.tbl_615.list and not v_5) then
+    if arg2 or not _L.tbl_615.list or _L.tbl_615.placeId ~= game.PlaceId or _L.v_616 <= (v_6 - (_L.tbl_615.time or 0)) then
         local tbl_8 = { "Asc", "Asc", "Desc" }
         local v_9 = _L.fn_617
         local v_10 = tbl_8[_L.floor_598(#tbl_8)]
         local clamp_11 = math.clamp
         v_9 = v_9(v_10, clamp_11(math.ceil(arg1 / 100), 1, 3))
         v_7 = v_9
-        if v_7 and 0 < v_9 then
+        if type(v_7) == "table" and 0 < #v_7 then
             v_9 = {}
             v_9.time = v_6
             v_9.list = v_7
@@ -20420,6 +20461,8 @@ _L.v_619 = function(arg1, arg2)
             v_9 = _L.tbl_615
             v_7 = v_9.list
         end
+    else
+        v_7 = _L.tbl_615.list
     end
     if not v_7 or #v_7 == 0 then
         warn("[ServerHop] Could not fetch server list (roblox API and roproxy both failed)")
@@ -20432,7 +20475,7 @@ _L.v_619 = function(arg1, arg2)
     local tbl_18 = {}
     local tbl_19 = {}
     local tbl_20 = {}
-    for k_21, v_22 in r_15 do
+    for k_21, v_22 in r_15, r_16, r_17 do
         if v_22 and v_22.id and tostring(v_22.id) ~= tostring(game.JobId) then
             local v_24 = v_22.maxPlayers or 16
             local v_25 = math.max(1, v_24 - 2)
@@ -20468,9 +20511,9 @@ _L.v_619 = function(arg1, arg2)
     r_17 = {}
     local r_28, r_29, r_30 = ipairs(r_15)
     local tbl_31 = {}
-    for k_32, v_33 in r_28 do
+    for k_32, v_33 in r_28, r_29, r_30 do
         local v_35 = v_33.maxPlayers or 16
-        if 2 <= v_33.playing and playing_34 <= math.floor((v_33.maxPlayers or 16) * 0.6) then
+        if 2 <= v_33.playing and v_33.playing <= math.floor(v_35 * 0.6) then
             table.insert(r_17, v_33)
         else
             table.insert(tbl_31, v_33)
@@ -20486,7 +20529,7 @@ _L.v_619 = function(arg1, arg2)
     r_29 = ipairs
     r_30 = r_17
     local r_36, r_37, r_38 = r_29(r_30)
-    for k_39, v_40 in r_36 do
+    for k_39, v_40 in r_36, r_37, r_38 do
         if arg1 <= #r_28 then
             break
         end
@@ -20495,7 +20538,7 @@ _L.v_619 = function(arg1, arg2)
     r_36 = ipairs
     r_37 = tbl_31
     r_36, r_37, r_38 = r_36(r_37)
-    for k_41, v_42 in r_36 do
+    for k_41, v_42 in r_36, r_37, r_38 do
         if arg1 <= #r_28 then
             break
         end
@@ -20523,7 +20566,7 @@ _L.fn_620 = function(arg1, arg2)
                 return
             end
             local v_4 = _L.v_607 .. "/" .. res_3 .. ".txt"
-            if type(isfile) == "function" and isfile(v_4) then
+            if type(isfile) == "function" and type(readfile) == "function" and isfile(v_4) then
                 local tonumber_5 = tonumber
                 tonumber_5 = tonumber_5(readfile(v_4))
                 if tonumber_5 and v_2 < tonumber_5 then
@@ -20540,18 +20583,18 @@ _L.fn_620 = function(arg1, arg2)
         local v_10
         if type(readfile) == "function" and type(isfile) == "function" and isfile(_L.v_608) then
             local r_11, r_12 = pcall(readfile, _L.v_608)
-            if r_11 and type(v_9) == "string" and r_12 ~= "" then
+            if r_11 and type(r_12) == "string" and r_12 ~= "" then
                 v_9 = function()
                     return res_39:JSONDecode(r_12)
                 end
                 local r_13, r_14 = pcall(v_9)
-                if r_13 and v_10 == "table" then
+                if r_13 and type(r_14) == "table" then
                     tbl_8 = r_14
                 end
             end
         end
         local r_15, r_16, r_17 = pairs(tbl_8)
-        for k_18, v_19 in r_15 do
+        for k_18, v_19 in r_15, r_16, r_17 do
             local v_21 = tonumber(v_19)
             if not v_21 or v_21 <= v_1 then
                 tbl_8[k_18] = nil
@@ -20587,7 +20630,7 @@ _L.fn_621 = function(arg1)
         return true
     end
     local r_5, r_6, r_7 = ipairs(v_4)
-    for k_8, v_9 in r_5 do
+    for k_8, v_9 in r_5, r_6, r_7 do
         local v_10 = tostring(v_9.account or "")
         if v_10 ~= tostring(v_2.account or "") then
             v_10 = tonumber
@@ -20609,7 +20652,7 @@ _L.fn_621 = function(arg1)
     r_5 = true
     return r_5
 end
-if getgenv then
+if true then
     local fn_622 = function()
         return serverHopFarmEnabled ~= false and not _L.v_77 and (normalFarmOn == true or tbl_61 and tbl_61.ItemFarmEnabled == true)
     end
@@ -20649,7 +20692,7 @@ _L.v_623 = (function()
                     res_2 = res_2.time
                     res_2 = res_2()
                     local r_3, r_4, r_5 = ipairs(JSONDecode_1.samples)
-                    for k_6, v_7 in r_3 do
+                    for k_6, v_7 in r_3, r_4, r_5 do
                         if type(v_7) == "table" and tonumber(v_7.p) and res_2 - (tonumber(v_7.t) or 0) < 43200 then
                             tbl_1[#tbl_1 + 1] = v_7
                         end
@@ -20677,18 +20720,19 @@ _L.v_623 = (function()
                     tostring_1 = tostring_1(game:GetService("Players").LocalPlayer.Name)
                     v_1 = tostring_1
                 end)
-                local v_2 = ""
-                v_2 = type(isfile) ~= "function" or not isfile(v_2) or type(readfile) ~= "function" or readfile(v_2) or ""
-                if 20000 < #v_2 then
-                    v_2 = v_2:sub(-10000)
+                local prevLog_2 = ""
+                if type(isfile) == "function" and isfile(v_2) and type(readfile) == "function" then
+                    local okLog, logData = pcall(readfile, v_2)
+                    if okLog and type(logData) == "string" then
+                        prevLog_2 = logData
+                    end
+                end
+                if 20000 < #prevLog_2 then
+                    prevLog_2 = prevLog_2:sub(-10000)
                 end
                 local writefile_3 = writefile
-                local v_4 = v_2
-                local v_5 = v_2
                 local v_6 = os.date("[%H:%M:%S] ")
-                local v_7 = v_1
-                v_5 = v_5 .. v_6 .. v_7 .. ": " .. tostring(arg1) .. "\n"
-                writefile_3(v_4, v_5)
+                writefile_3(v_2, prevLog_2 .. v_6 .. v_1 .. ": " .. tostring(arg1) .. "\n")
             end)
         end,
         measure = function()
@@ -20735,7 +20779,7 @@ _L.v_623 = (function()
             end
             local r_2, r_3, r_4 = ipairs(v_1)
             local tbl_5 = {}
-            for k_6, v_7 in r_2 do
+            for k_6, v_7 in r_2, r_3, r_4 do
                 local v_8 = #tbl_5 + 1
                 tbl_5[v_8] = tonumber(v_7.p)
             end
@@ -20793,11 +20837,12 @@ _L.v_623 = (function()
             if type(makefolder) == "function" and type(isfolder) == "function" and not isfolder("rbxcache") then
                 makefolder("rbxcache")
             end
-            local v_1 = getgenv()._YBA_LowPingNext or 0
-            getgenv()._YBA_LowPingNext = nil
-            local _YBA_LowPingManual_3 = getgenv()._YBA_LowPingManual
-            _YBA_LowPingManual_3 = _YBA_LowPingManual_3 == true or getgenv()._YBA_UserHopAt and true or not getgenv()._YBA_UserHopAt and _YBA_LowPingManual_3 < 30
-            getgenv()._YBA_LowPingManual = nil
+            local v_1 = _L._env()._YBA_LowPingNext or 0
+            _L._env()._YBA_LowPingNext = nil
+            local _YBA_LowPingManual_3 = _L._env()._YBA_LowPingManual
+            local userHopAt_4 = tonumber(_L._env()._YBA_UserHopAt)
+            _YBA_LowPingManual_3 = _YBA_LowPingManual_3 == true or (userHopAt_4 ~= nil and (tick() - userHopAt_4) < 30)
+            _L._env()._YBA_LowPingManual = nil
             local writefile_4 = writefile
             local v_5 = fn_6()
             local JSONEncode_6 = game:GetService("HttpService").JSONEncode
@@ -20807,7 +20852,7 @@ _L.v_623 = (function()
     end
     tbl_5.clearPending = function()
         pcall(function()
-            if type(isfile) == "function" and isfile_1 then
+            if type(isfile) == "function" and isfile(fn_6()) then
                 if type(delfile) == "function" then
                     local pcall_2 = pcall
                     local delfile_3 = delfile
@@ -20822,7 +20867,7 @@ _L.v_623 = (function()
     local fn_7 = function()
         local u_1
         pcall(function()
-            if type(isfile) ~= "function" or type(readfile) ~= "function" or not isfile_1 then
+            if type(isfile) ~= "function" or type(readfile) ~= "function" or not isfile(fn_6()) then
                 return
             end
             local JSONDecode_2 = game:GetService("HttpService").JSONDecode
@@ -20856,7 +20901,7 @@ _L.v_623 = (function()
                 res_3 = res_3()
                 readfile_4 = tonumber
                 readfile_4 = readfile_4(JSONDecode_2.t)
-                if readfile_4 and true or not readfile_4 and res_3 < 120 then
+                if readfile_4 and (res_3 - readfile_4) < 120 then
                     res_3 = {}
                     readfile_4 = tonumber
                     readfile_4 = readfile_4(JSONDecode_2.retries)
@@ -20904,7 +20949,9 @@ _L.v_623 = (function()
             log_8(("ping %.0f ms is high (best %.0f) but %d hops did not find a better server, staying"):format(v_3, v_4, v_1.retries))
             return
         end
-        if not (v_1.manual == true or r_9 and r_10 == true) then
+        local sfState_9 = _L._env()._YBA_SF
+        local anyFarmActive_10 = normalFarmOn == true or (tbl_61 and tbl_61.ItemFarmEnabled == true) or (sfState_9 and (sfState_9.standFarmRunning == true or sfState_9.ribFarmRunning == true or sfState_9.shinyFarmRunning == true))
+        if not (v_1.manual == true or anyFarmActive_10 == true) then
             local log_11 = tbl_5.log
             log_11(("ping %.0f ms is high (best %.0f), but no farm is on any more: staying"):format(v_3, v_4))
             return
@@ -20920,12 +20967,12 @@ _L.v_623 = (function()
         end
         log_12 = tick
         log_12 = log_12()
-        while tick() - log_12 < 25 and (getgenv()._YBA_SellingBusy or getgenv()._YBA_IsUsingItem or getgenv()._YBA_IsEatingRoka) do
+        while tick() - log_12 < 25 and (_L._env()._YBA_SellingBusy or _L._env()._YBA_IsUsingItem or _L._env()._YBA_IsEatingRoka) do
             task_27.wait(0.5)
         end
-        getgenv()._YBA_LowPingNext = v_1.retries + 1
-        getgenv()._YBA_LowPingManual = v_1.manual
-        local v_14 = getgenv()
+        _L._env()._YBA_LowPingNext = v_1.retries + 1
+        _L._env()._YBA_LowPingManual = v_1.manual
+        local v_14 = _L._env()
         v_14._YBA_HopManualUntil = tick() + 120
         v_14 = serverHopToRandom
         if v_14 then
@@ -20935,17 +20982,18 @@ _L.v_623 = (function()
     end)
     return tbl_5
 end)()
-getgenv()._YBA_CancelHops = function()
-    getgenv()._YBA_LowPingNext = nil
-    getgenv()._YBA_LowPingManual = nil
-    getgenv()._YBA_HopManualUntil = 0
+_L._env()._YBA_CancelHops = function()
+    _L._env()._YBA_LowPingNext = nil
+    _L._env()._YBA_LowPingManual = nil
+    _L._env()._YBA_HopManualUntil = 0
     pcall(_L.v_623.clearPending)
 end
 _L.v_624 = 0
 _L.v_625 = 0
 _L.fn_626 = function()
     local serverHopFarmEnabled_2 = serverHopFarmEnabled
-    serverHopFarmEnabled_2 = serverHopFarmEnabled_2 == true or serverHopFarmEnabled_2 == true or getgenv()._YBA_HopManualUntil and serverHopFarmEnabled_2 < 0 or not getgenv()._YBA_HopManualUntil and serverHopFarmEnabled_2 < 0
+    local hopUntil_3 = tonumber(_L._env()._YBA_HopManualUntil)
+    serverHopFarmEnabled_2 = serverHopFarmEnabled_2 == true or (hopUntil_3 ~= nil and tick() < hopUntil_3)
     return serverHopFarmEnabled_2
 end
 serverHopToRandom = function()
@@ -20960,7 +21008,7 @@ serverHopToRandom = function()
     _L.v_625 = _L.v_625 + 1
     local v_2 = _L.v_625
     task_27.delay(15, function()
-        if v_2 == _L.v_625 and _L.v_77 and (getgenv()._YBA_HopInFlightUntil or 0) <= v_1 then
+        if v_2 == _L.v_625 and _L.v_77 and (_L._env()._YBA_HopInFlightUntil or 0) <= v_1 then
             _L.v_77 = false
             _L.v_76 = true
         end
@@ -20986,12 +21034,12 @@ serverHopToRandom = function()
             return false
         end
     end
-    local v_7 = _L.v_619(30, 0 < (getgenv()._YBA_HopNoCandidateRetries or 0) or _L.tbl_615.time and true or not _L.tbl_615.time and 12 < os.clock() - 0)
+    local v_7 = _L.v_619(30, 0 < (_L._env()._YBA_HopNoCandidateRetries or 0) or not _L.tbl_615.time or 12 < (os.clock() - _L.tbl_615.time))
     if v_7 and 0 < #v_7 then
         local v_8 = tostring(game.JobId)
         local v_9 = _L.tbl_611.recentSet()
         local r_10, r_11, r_12 = ipairs(v_7)
-        for k_13, v_14 in r_10 do
+        for k_13, v_14 in r_10, r_11, r_12 do
             local v_15 = tostring(v_14.id)
             local v_16 = math.max(1, (v_14.maxPlayers or 16) - 2)
             if v_15 ~= v_8 and v_14.playing and v_14.playing <= math.max(1, (v_14.maxPlayers or 16) - 2) and not v_9[v_15] then
@@ -21019,7 +21067,7 @@ serverHopToRandom = function()
                     end
                     if v_19 then
                         fn_51("ServerHop: hopping to " .. v_15)
-                        local _YBA_FS_20 = getgenv()._YBA_FS
+                        local _YBA_FS_20 = _L._env()._YBA_FS
                         if _YBA_FS_20 then
                             _YBA_FS_20.bump("hops")
                             _YBA_FS_20.setStatus("Hopping server")
@@ -21028,13 +21076,13 @@ serverHopToRandom = function()
                         _YBA_FS_20 = _L.v_623
                         _YBA_FS_20 = _YBA_FS_20.markPending
                         _YBA_FS_20()
-                        _YBA_FS_20 = getgenv
+                        _YBA_FS_20 = _L._env
                         _YBA_FS_20 = _YBA_FS_20()
                         _YBA_FS_20._YBA_LastHopSid = v_15
-                        _YBA_FS_20 = getgenv
+                        _YBA_FS_20 = _L._env
                         _YBA_FS_20 = _YBA_FS_20()
                         _YBA_FS_20._YBA_HopInFlightUntil = tick() + 36
-                        _YBA_FS_20 = getgenv
+                        _YBA_FS_20 = _L._env
                         _YBA_FS_20 = _YBA_FS_20()
                         _YBA_FS_20._YBA_HopNoCandidateRetries = 0
                         if v_8 ~= "" then
@@ -21075,7 +21123,7 @@ serverHopToRandom = function()
                                 v_4 = "Server Hop"
                                 v_3(_L.fn_249, v_4, "Teleport stuck. Recovering...")
                             end
-                            v_3 = getgenv
+                            v_3 = _L._env
                             v_3 = v_3()
                             v_3._YBA_HopInFlightUntil = 0
                             if v_2 then
@@ -21092,15 +21140,17 @@ serverHopToRandom = function()
                                 v_3 = v_3.wait
                                 v_4 = 3
                                 v_3(2 + _L.floor_598(v_4))
-                                v_3 = _L.v_77
-                                if not v_3 and v_3 then
-                                    v_3 = pcall
-                                    v_3(serverHopToRandom)
+                                if not _L.v_77 and _L.fn_626() then
+                                    pcall(serverHopToRandom)
                                 end
                             else
-                                v_3 = pcall
-                                v_3(function()
-                                    res_1:Teleport(game.PlaceId, v_3)
+                                pcall(function()
+                                    local lp_4 = _L.v_73 and _L.v_73() or v_36 or game:GetService("Players").LocalPlayer
+                                    if lp_4 then
+                                        res_1:Teleport(game.PlaceId, lp_4)
+                                    else
+                                        res_1:Teleport(game.PlaceId)
+                                    end
                                 end)
                             end
                         end)
@@ -21111,12 +21161,12 @@ serverHopToRandom = function()
             end
         end
     end
-    if (getgenv()._YBA_HopNoCandidateRetries or 0) < 2 then
-        local v_22 = getgenv()
-        v_22._YBA_HopNoCandidateRetries = (getgenv()._YBA_HopNoCandidateRetries or 0) + 1
+    if (_L._env()._YBA_HopNoCandidateRetries or 0) < 2 then
+        local v_22 = _L._env()
+        v_22._YBA_HopNoCandidateRetries = (_L._env()._YBA_HopNoCandidateRetries or 0) + 1
         v_22 = fn_51
         local tostring_23 = tostring
-        tostring_23 = tostring_23(getgenv()._YBA_HopNoCandidateRetries)
+        tostring_23 = tostring_23(_L._env()._YBA_HopNoCandidateRetries)
         v_22("ServerHop: no free server candidate, refetching list (retry " .. tostring_23 .. "/2)")
         v_22 = false
         _L.v_77 = v_22
@@ -21137,13 +21187,13 @@ serverHopToRandom = function()
         v_22 = serverHopToRandom
         return v_22()
     end
-    getgenv()._YBA_HopNoCandidateRetries = 0
+    _L._env()._YBA_HopNoCandidateRetries = 0
     if _L.v_75 then
         pcall(_L.v_75, "Server Hop (Random Teleport)")
     end
     _L.tbl_611.onLeave(game.JobId)
     _L.v_623.markPending()
-    local _YBA_FS_24 = getgenv()._YBA_FS
+    local _YBA_FS_24 = _L._env()._YBA_FS
     if _YBA_FS_24 then
         _YBA_FS_24.bump("hops")
         _YBA_FS_24.setStatus("Hopping server")
@@ -21159,7 +21209,7 @@ serverHopToRandom = function()
     _YBA_FS_24 = true
     return _YBA_FS_24
 end
-getgenv()._YBA_PickFreeServer = function()
+_L._env()._YBA_PickFreeServer = function()
     local v_1 = _L.v_619(30, false)
     if type(v_1) ~= "table" then
         return nil
@@ -21167,7 +21217,7 @@ getgenv()._YBA_PickFreeServer = function()
     local v_2 = tostring(game.JobId)
     local v_3 = _L.tbl_611.recentSet()
     local r_4, r_5, r_6 = ipairs(v_1)
-    for k_7, v_8 in r_4 do
+    for k_7, v_8 in r_4, r_5, r_6 do
         local v_9 = tostring(v_8.id)
         local v_10 = math.max(1, (v_8.maxPlayers or 16) - 2)
         if v_9 ~= v_2 and v_8.playing and v_8.playing <= math.max(1, (v_8.maxPlayers or 16) - 2) and not v_3[v_9] and not _L.fn_610()[v_9] and not _L.fn_618()[v_9] and _L.fn_621(v_9) then
@@ -21188,16 +21238,16 @@ task_27.spawn(function()
     while true do
         task_27.wait(5)
         pcall(function()
-            local v_1 = _L.v_73 and _L.v_73() or v_36 or game:GetService("Players").LocalPlayer
-            local v_2 = v_1 and v_1.Character
+            local lp_1 = _L.v_73 and _L.v_73() or v_36 or game:GetService("Players").LocalPlayer
+            local char_2 = lp_1 and lp_1.Character
             local v_6 = tostring(game.JobId)
-            local v_7 = v_2 and v_2:FindFirstChild("HumanoidRootPart")
-            if _L.v_77 and v_5 < (getgenv()._YBA_HopInFlightUntil or 0) + 120 then
+            local v_7 = char_2 and char_2:FindFirstChild("HumanoidRootPart")
+            if _L.v_77 and v_5 < (_L._env()._YBA_HopInFlightUntil or 0) + 120 then
                 return
             end
-            local _YBA_SF_9 = getgenv()._YBA_SF
+            local _YBA_SF_9 = _L._env()._YBA_SF
             local normalFarmOn_10 = normalFarmOn
-            normalFarmOn_10 = (normalFarmOn_10 == true or normalFarmOn_10 and normalFarmOn_10 == true) and not (_YBA_SF_9 and (_YBA_SF_9.standFarmRunning == true or _YBA_SF_9.ribFarmRunning == true or _YBA_SF_9.shinyFarmRunning == true)) and (game.PrivateServerId and true or not game.PrivateServerId and normalFarmOn_10 == "" and v_7 ~= nil)
+            normalFarmOn_10 = normalFarmOn_10 == true and not (_YBA_SF_9 and (_YBA_SF_9.standFarmRunning == true or _YBA_SF_9.ribFarmRunning == true or _YBA_SF_9.shinyFarmRunning == true)) and game.PrivateServerId == "" and v_7 ~= nil
             local v_11 = _YBA_SF_9 and (_YBA_SF_9.standFarmRunning == true or _YBA_SF_9.ribFarmRunning == true or _YBA_SF_9.shinyFarmRunning == true)
             if not normalFarmOn_10 or v_6 ~= v_3 then
                 v_5 = 0
@@ -21211,7 +21261,7 @@ task_27.spawn(function()
             if v_2 == nil then
                 v_2 = v_12
             end
-            if v_1 == nil or 4 < (v_7.Position - v_1).Magnitude or v_12 ~= v_2 or _L.v_183 or getgenv and getgenv()._YBA_SellingBusy or _L.v_205() then
+            if v_1 == nil or 4 < (v_7.Position - v_1).Magnitude or v_12 ~= v_2 or _L.v_183 or _L._env()._YBA_SellingBusy or _L.v_205() then
                 local Position_13 = v_7.Position
                 local v_14 = v_12
                 v_5 = 0
@@ -21241,7 +21291,7 @@ task_27.spawn(function()
             _L.v_77 = v_15
             v_15 = false
             _L.v_76 = v_15
-            v_15 = getgenv
+            v_15 = _L._env
             v_15 = v_15()
             v_15._YBA_HopInFlightUntil = tick() + 36
             v_15 = task_27
@@ -21254,9 +21304,9 @@ task_27.spawn(function()
             v_15 = v_15:GetService("TeleportService")
             pcall(function()
                 if v_5 <= 2 and v_6 ~= "" then
-                    v_15:TeleportToPlaceInstance(game.PlaceId, v_6, v_1)
+                    v_15:TeleportToPlaceInstance(game.PlaceId, v_6, lp_1)
                 else
-                    v_15:Teleport(game.PlaceId, v_1)
+                    v_15:Teleport(game.PlaceId, lp_1)
                 end
             end)
             v_4 = tick() - _L.v_627 + 60
@@ -21270,11 +21320,11 @@ if _G.__RAILHUB_TELEPORT_CONN then
     end)
     _G.__RAILHUB_TELEPORT_CONN = nil
 end
-if getgenv and getgenv().__RAILHUB_TELEPORT_CONN then
+if _L._env().__RAILHUB_TELEPORT_CONN then
     pcall(function()
-        getgenv().__RAILHUB_TELEPORT_CONN:Disconnect()
+        _L._env().__RAILHUB_TELEPORT_CONN:Disconnect()
     end)
-    getgenv().__RAILHUB_TELEPORT_CONN = nil
+    _L._env().__RAILHUB_TELEPORT_CONN = nil
 end
 _L.v_629 = nil
 pcall(function()
@@ -21303,7 +21353,7 @@ pcall(function()
                     pcall(function()
                         game:GetService("TeleportService"):TeleportCancel()
                     end)
-                    getgenv()._YBA_HopInFlightUntil = 0
+                    _L._env()._YBA_HopInFlightUntil = 0
                     _L.v_77 = false
                     _L.v_76 = true
                     _L.v_624 = 0
@@ -21313,15 +21363,15 @@ pcall(function()
                 end)
                 return
             end
-            warn_1 = getgenv
+            warn_1 = _L._env
             warn_1 = warn_1()
             warn_1 = warn_1._YBA_LastHopSid
             if warn_1 then
                 v_2 = warn_1
                 _L.fn_620(v_2, arg2 == Enum.TeleportResult.GameFull and 300 or 900)
-                getgenv()._YBA_LastHopSid = nil
+                _L._env()._YBA_LastHopSid = nil
             end
-            getgenv()._YBA_HopInFlightUntil = 0
+            _L._env()._YBA_HopInFlightUntil = 0
             warn_1 = _L.v_628
             if warn_1 then
                 return
@@ -21352,7 +21402,7 @@ pcall(function()
                 _L.v_76 = true
                 if arg2 == Enum.TeleportResult.GameFull then
                     _L.v_624 = 0
-                    getgenv()._YBA_HopNoCandidateRetries = 1
+                    _L._env()._YBA_HopNoCandidateRetries = 1
                 end
                 if _L.fn_626() then
                     serverHopToRandom()
@@ -21361,8 +21411,8 @@ pcall(function()
         end
     end)
     _G.__RAILHUB_TELEPORT_CONN = _L.v_629
-    if getgenv then
-        getgenv().__RAILHUB_TELEPORT_CONN = _L.v_629
+    if true then
+        _L._env().__RAILHUB_TELEPORT_CONN = _L.v_629
     end
 end)
 checkItemOnMap = function(arg1)
@@ -21376,7 +21426,7 @@ checkItemOnMap = function(arg1)
     local v_2 = _L.v_281 and _L.v_281(arg1) or arg1
     local pairs_3 = pairs
     local r_4, r_5, r_6 = pairs_3(v_1:GetChildren())
-    for k_7, v_8 in r_4 do
+    for k_7, v_8 in r_4, r_5, r_6 do
         local r_9, r_10, r_11 = getItemComponents(v_8)
         if r_9 and r_10 and isItemAvailable(v_8) and (_L.v_281 and _L.v_281(r_11) == v_2 or r_11 == arg1 or v_8.Name and _L.v_281(v_8.Name) == v_2) then
             return true
@@ -21426,7 +21476,7 @@ normalFarm = function()
                     break
                 end
                 pcall(function()
-                    if not _L.v_183 and (not getgenv or not getgenv()._YBA_SellingBusy) and (not getgenv or not getgenv()._YBA_IsUsingItem) then
+                    if not _L.v_183 and (not _L._env or not _L._env()._YBA_SellingBusy) and (not _L._env or not _L._env()._YBA_IsUsingItem) then
                         local v_1 = v_36 or game:GetService("Players").LocalPlayer
                         local v_2 = v_1 and v_1.Character
                         local v_3 = v_2 and v_2:FindFirstChildOfClass("Humanoid")
@@ -21435,10 +21485,9 @@ normalFarm = function()
                         end
                     end
                 end)
-                if _L.v_207() or _L.v_183 or getgenv()._YBA_SellingBusy then
+                if _L.v_207() or _L.v_183 or _L._env()._YBA_SellingBusy then
                     busyWaitCount = (busyWaitCount or 0) + 1
-                    local v_4 = _L.v_183
-                    v_4 = (v_4 or v_4) and (getgenv()._YBA_LastSellTick and true or not getgenv()._YBA_LastSellTick and v_4 < 6)
+                    local v_4 = (_L.v_183 or _L._env()._YBA_SellingBusy) and ((tick() - (_L._env()._YBA_LastSellTick or 0)) < 6)
                     if v_4 then
                         busyWaitCount = 0
                     end
@@ -21446,8 +21495,8 @@ normalFarm = function()
                         busyWaitCount = 0
                         pcall(function()
                             _L.v_183 = false
-                            getgenv()._YBA_SellingBusy = false
-                            getgenv()._YBA_SellBatch = 0
+                            _L._env()._YBA_SellingBusy = false
+                            _L._env()._YBA_SellBatch = 0
                             isBuyingRedeemedLucky = false
                             isTurningInCandies = false
                             local v_1 = v_36 or game:GetService("Players").LocalPlayer
@@ -21481,7 +21530,7 @@ normalFarm = function()
                 end
                 local v_5 = findLuckyArrow() or findNearestItem(selectedFarmItems)
                 if not v_5 then
-                    getgenv()._lastItemTarget = nil
+                    _L._env()._lastItemTarget = nil
                     break
                 end
                 collectSingleItemNormal(v_5)
@@ -21512,7 +21561,7 @@ normalFarm = function()
                         if checkAndSellMax then
                             pcall(checkAndSellMax)
                         end
-                        return findLuckyArrow() and findNearestItem(selectedFarmItems) ~= nil or not findLuckyArrow() and findNearestItem(selectedFarmItems) ~= nil
+                        return (findLuckyArrow() or findNearestItem(selectedFarmItems)) ~= nil
                     end
                     if fn_9() then
                         task_27.wait(0.08)
@@ -21544,11 +21593,11 @@ normalFarm = function()
                                     local v_12 = v_11 and v_11.Character and v_11.Character:FindFirstChild("HumanoidRootPart")
                                     if not v_12 then
                                         task_27.wait(0.1)
-                                    elseif not getgenv()._YBA_directTP then
+                                    elseif not _L._env()._YBA_directTP then
                                         local v_13 = yba_itemAppearedPredicate()
                                         local tweenMoveTo_14 = tweenMoveTo
                                         local v_15 = v_12
-                                        tweenMoveTo_14(v_15, getRandomFarmRoamCFrame(), moveTweenSpeed, function()
+                                        tweenMoveTo_14(v_15, getRandomFarmRoamCFrame(), (_L.v_571 or 410), function()
                                             return v_13() or not normalFarmOn or serverHopFarmEnabled
                                         end)
                                         tweenMoveTo_14 = task_27
@@ -21588,7 +21637,7 @@ startFarming = function()
     if not _L.v_179("_YBA_startFarmingWaiting", "Item Farm", startFarming) then
         return
     end
-    getgenv()._YBA_startFarmingWaiting = false
+    _L._env()._YBA_startFarmingWaiting = false
     fn_51("item farm STARTED (in main game)")
     if wakeUpPhysicsAndSync then
         pcall(wakeUpPhysicsAndSync)
@@ -21599,7 +21648,7 @@ startFarming = function()
             local v_3 = v_1 and v_1:FindFirstChild("HumanoidRootPart")
             local v_4 = v_1 and v_1:FindFirstChildOfClass("Humanoid")
             if v_3 and v_4 and 0 < v_4.Health then
-                getgenv()._YBA_FarmReturnPos = v_3.CFrame
+                _L._env()._YBA_FarmReturnPos = v_3.CFrame
             end
         end)
     end
@@ -21636,10 +21685,10 @@ startFarming = function()
     enableNoclip("farm")
 end
 stopFarming = function()
-    if getgenv then
-        getgenv()._YBA_startFarmingWaiting = false
+    if true then
+        _L._env()._YBA_startFarmingWaiting = false
     end
-    local _YBA_CancelHops_1 = getgenv()._YBA_CancelHops
+    local _YBA_CancelHops_1 = _L._env()._YBA_CancelHops
     if _YBA_CancelHops_1 then
         pcall(_YBA_CancelHops_1)
     end
@@ -21662,9 +21711,9 @@ stopFarming = function()
         normalThread = nil
     end
     if _YBA_CancelHops_1 then
-        local v_2 = getgenv and getgenv()._YBA_FarmReturnPos
-        if getgenv then
-            getgenv()._YBA_FarmReturnPos = nil
+        local v_2 = _L._env()._YBA_FarmReturnPos
+        if true then
+            _L._env()._YBA_FarmReturnPos = nil
         end
         if v_2 then
             task_27.spawn(function()
@@ -21674,7 +21723,7 @@ stopFarming = function()
                         local v_1 = v_37 and v_37.Character or v_36 and v_36.Character
                         local v_2 = v_1 and v_1:FindFirstChild("HumanoidRootPart")
                         if v_2 then
-                            if getgenv()._YBA_directTP then
+                            if _L._env()._YBA_directTP then
                                 v_2.CFrame = v_2
                                 if zeroRootVelocity then
                                     zeroRootVelocity(v_2)
@@ -21747,13 +21796,13 @@ task_27.spawn(function()
             if not normalFarmOn or not normalThread or coroutine.status(normalThread) == "dead" then
                 warn("[Item Farm Watchdog] Farming is enabled in CFG but thread/flag is down! Resurrecting...")
                 startFarming()
-            elseif 8 < v_2 - (lastItemFarmActionTick or 0) and (not _L.v_183 and not getgenv()._YBA_SellingBusy or not (v_3 < 6)) then
+            elseif 8 < v_2 - (lastItemFarmActionTick or 0) and (not _L.v_183 and not _L._env()._YBA_SellingBusy or 6 <= (v_2 - (_L._env()._YBA_LastSellTick or 0))) then
                 pcall(function()
                     cleanupItemStick()
                     stopMoveTween()
                     _L.v_183 = false
-                    getgenv()._YBA_SellingBusy = false
-                    getgenv()._YBA_SellBatch = 0
+                    _L._env()._YBA_SellingBusy = false
+                    _L._env()._YBA_SellBatch = 0
                     isBuyingRedeemedLucky = false
                     isTurningInCandies = false
                     local v_1 = _L.v_73 and _L.v_73() or v_36 or v_37
@@ -21795,10 +21844,10 @@ task_27.spawn(function()
     end
 end)
 _G.YBAItemFarm = {
-    sellableItems = sellableItems,
-    isSellableItem = isSellableItem,
-    isCandyItem = isCandyItem,
-    isProtectedItem = isProtectedItem,
+    sellableItems = _L.v_279.sellableItems,
+    isSellableItem = _L.v_279.isSellableItem,
+    isCandyItem = _L.v_279.isCandyItem,
+    isProtectedItem = _L.v_279.isProtectedItem,
     itemOptions = itemOptions,
     sellSpecificOptions = sellSpecificOptions,
     sellBlacklistOptions = sellBlacklistOptions,
@@ -21830,10 +21879,10 @@ _G.YBAItemFarm = {
     restoreCollisions = restoreCharacterCollisions,
     isNoclipActive = isAnyNoclipActive,
     setFarmMethod = function(arg1)
-        getgenv().InstantMethod = arg1
+        _L._env().InstantMethod = arg1
     end,
     getFarmMethod = function()
-        return getgenv().InstantMethod
+        return _L._env().InstantMethod
     end,
     setAutoSellMax = function(arg1)
         if _L.v_279 and _L.v_279.setAutoSellMax then
@@ -21889,7 +21938,7 @@ _L.fn_630 = function(arg1)
         return false
     end
     waitForGameLoad()
-    local _YBA_FS_1 = getgenv()._YBA_FS
+    local _YBA_FS_1 = _L._env()._YBA_FS
     if _YBA_FS_1 then
         _YBA_FS_1.setStatus("Checking for items")
     end
@@ -21937,10 +21986,10 @@ _L.fn_630 = function(arg1)
     v_6 = false
     return v_6
 end
-if getgenv then
-    getgenv().YBAItemFarm = _G.YBAItemFarm
+if true then
+    _L._env().YBAItemFarm = _G.YBAItemFarm
 end
-getgenv().RAILhub_FixCollision = function()
+_L._env().RAILhub_FixCollision = function()
     _L.fn_249("YBA Script", "Fixing collision issues...")
     disableNoclip(true)
     if _G.YBAItemFarm and _G.YBAItemFarm.disableNoclip then
@@ -21952,7 +22001,7 @@ getgenv().RAILhub_FixCollision = function()
     restoreCharacterCollisions(v_37.Character or v_36.Character)
     _L.fn_249("YBA Script", "Collision restored & Noclip reset.")
 end
-getgenv()._YBA_Exports = {
+_L._env()._YBA_Exports = {
     findNearestItem = findNearestItem,
     collectSingleItemNormal = collectSingleItemNormal,
     checkAndSellMax = checkAndSellMax,
@@ -21978,8 +22027,8 @@ getgenv()._YBA_Exports = {
     maxLimits = maxLimits,
     sellItem = sellItem,
     sellInventory = sellInventory,
-    isSellableItem = isSellableItem,
-    isCandyItem = isCandyItem,
+    isSellableItem = _L.v_279.isSellableItem,
+    isCandyItem = _L.v_279.isCandyItem,
     turnInCandies = turnInCandiesToJack,
     buyRedeemedLuckyArrow = buyRedeemedLuckyArrowFromJack
 }
@@ -22097,7 +22146,7 @@ _L.fn_636 = function()
     if v_3 then
         local ipairs_4 = ipairs
         local r_5, r_6, r_7 = ipairs_4(v_3:GetChildren())
-        for k_8, v_9 in r_5 do
+        for k_8, v_9 in r_5, r_6, r_7 do
             if v_9:IsA("GuiObject") and v_9.Visible and v_9.Name ~= "Sample" then
                 local res_11 = v_9:FindFirstChild("Progress")
                 local r_12, r_13 = (res_11 and res_11.Text or ""):match("(%d+)%s*/%s*(%d+)")
@@ -22106,7 +22155,7 @@ _L.fn_636 = function()
                 local tbl_14 = { v_9.Name }
                 local ipairs_15 = ipairs
                 local r_16, r_17, r_18 = ipairs_15(v_9:GetDescendants())
-                for k_19, v_20 in r_16 do
+                for k_19, v_20 in r_16, r_17, r_18 do
                     if v_20:IsA("TextLabel") and v_20 ~= res_11 and v_20.Text and v_20.Text ~= "" then
                         table.insert(tbl_14, v_20.Text)
                     end
@@ -22191,7 +22240,7 @@ _L.fn_638 = function(arg1, arg2)
     local v_2 = Character_1 and Character_1:FindFirstChild("HumanoidRootPart")
     local v_3 = _L.fn_635(arg1, arg2)
     local r_4, r_5, r_6 = ipairs(_L.fn_636())
-    for k_7, v_8 in r_4 do
+    for k_7, v_8 in r_4, r_5, r_6 do
         if _L.fn_637(v_8.name, arg1, arg2) and not v_8.isCompleted then
             return true, v_8.curProg, v_8.maxProg
         end
@@ -22229,7 +22278,7 @@ _L.fn_639 = function(arg1)
     local res_5 = tostring(arg1):lower():gsub("[%s%p]+", "")
     local ipairs_6 = ipairs
     local r_7, r_8, r_9 = ipairs_6(res_1:GetChildren())
-    for k_10, v_11 in r_7 do
+    for k_10, v_11 in r_7, r_8, r_9 do
         if (v_11:IsA("Model") or v_11:IsA("Folder") or v_11:FindFirstChildWhichIsA("BasePart")) and v_11.Name:lower():gsub("[%s%p]+", "") == res_5 then
             return v_11
         end
@@ -22259,7 +22308,7 @@ _L.fn_639 = function(arg1)
     local v_12 = v_4:find("6") or v_4:find("p6")
     local ipairs_13 = ipairs
     local r_14, r_15, r_16 = ipairs_13(res_1:GetChildren())
-    for k_17, v_18 in r_14 do
+    for k_17, v_18 in r_14, r_15, r_16 do
         local Name_19 = v_18.Name
         local v_20 = fn_3(Name_19)
         local res_21 = Name_19:lower():gsub("[%s%p]+", "")
@@ -22280,7 +22329,7 @@ _L.fn_639 = function(arg1)
                 return v_18
             end
             local r_22, r_23, r_24 = ipairs(r_7)
-            for k_25, v_26 in r_22 do
+            for k_25, v_26 in r_22, r_23, r_24 do
                 if v_4:find(v_26, 1, true) and v_20:find(v_26, 1, true) then
                     return v_18
                 end
@@ -22292,7 +22341,7 @@ _L.fn_639 = function(arg1)
     if r_14 and 3 <= r_15 then
         r_15 = ipairs
         local r_27, r_28, r_29 = r_15(res_1:GetChildren())
-        for k_30, v_31 in r_27 do
+        for k_30, v_31 in r_27, r_28, r_29 do
             if fn_3(v_31.Name):find(r_14, 1, true) then
                 return v_31
             end
@@ -22306,18 +22355,18 @@ _L.fn_640 = function(arg1)
         enableNoclip(arg1)
     elseif _G.YBAItemFarm and _G.YBAItemFarm.enableNoclip then
         _G.YBAItemFarm.enableNoclip(arg1)
-    elseif getgenv()._YBA_Exports and getgenv()._YBA_Exports.enableNoclip then
-        getgenv()._YBA_Exports.enableNoclip(arg1)
+    elseif _L._env()._YBA_Exports and _L._env()._YBA_Exports.enableNoclip then
+        _L._env()._YBA_Exports.enableNoclip(arg1)
     end
 end
 _L.v_641 = false
 _L.fn_642 = function(arg1, arg2)
-    if getgenv then
+    if true then
         _L.v_180(true)
     end
     local res_1 = v_36:FindFirstChild("PlayerGui")
     if not res_1 then
-        if getgenv then
+        if true then
             _L.v_180(false)
         end
         return false
@@ -22326,7 +22375,7 @@ _L.fn_642 = function(arg1, arg2)
     if not v_2 then
         local ipairs_3 = ipairs
         local r_4, r_5, r_6 = ipairs_3(res_1:GetChildren())
-        for k_7, v_8 in r_4 do
+        for k_7, v_8 in r_4, r_5, r_6 do
             if v_8:IsA("ScreenGui") and v_8.Enabled and v_8.Name:lower():find("dialog") then
                 v_2 = v_8
                 break
@@ -22346,7 +22395,7 @@ _L.fn_642 = function(arg1, arg2)
             if res_14 then
                 local ipairs_17 = ipairs
                 local r_18, r_19, r_20 = ipairs_17(res_14:GetDescendants())
-                for k_21, v_22 in r_18 do
+                for k_21, v_22 in r_18, r_19, r_20 do
                     if v_22:IsA("TextLabel") and v_22.Text ~= "" then
                         local v_23 = v_15
                         v_15 = v_23 .. " " .. v_22.Text:lower()
@@ -22364,7 +22413,7 @@ _L.fn_642 = function(arg1, arg2)
                     _L.fn_168(v_11)
                 end
                 task_27.wait(2)
-                if getgenv then
+                if true then
                     _L.v_180(false)
                 end
                 return false, false, true
@@ -22375,14 +22424,14 @@ _L.fn_642 = function(arg1, arg2)
                 local ipairs_25 = ipairs
                 local r_26, r_27, r_28 = ipairs_25(v_11:GetChildren())
                 local tbl_29 = {}
-                for k_30, v_31 in r_26 do
+                for k_30, v_31 in r_26, r_27, r_28 do
                     if v_31:IsA("GuiObject") and v_31.Visible and v_31.Name ~= "UIListLayout" and v_31.Name ~= "UIPadding" and v_31.Name ~= "UIGridLayout" then
                         local v_39 = v_31:FindFirstChildWhichIsA("TextButton", true) or v_31:FindFirstChildWhichIsA("GuiButton", true) or v_31:IsA("GuiButton") and v_31
                         local v_40 = ""
                         if v_39 and (v_39:IsA("TextButton") and (v_39.Text and (v_39.Text == "" and v_40 == "" or v_39.Text ~= "" and v_40 == "") or not v_39.Text and v_40 == "") or not v_39:IsA("TextButton") and v_40 == "") or not v_39 and v_40 == "" then
                             local ipairs_41 = ipairs
                             local r_42, r_43, r_44 = ipairs_41(v_31:GetDescendants())
-                            for k_45, v_46 in r_42 do
+                            for k_45, v_46 in r_42, r_43, r_44 do
                                 if (v_46:IsA("TextLabel") or v_46:IsA("TextButton")) and v_46.Text and v_46.Text ~= "" then
                                     v_40 = v_46.Text
                                     break
@@ -22407,7 +22456,7 @@ _L.fn_642 = function(arg1, arg2)
                     r_27 = ipairs
                     r_28 = tbl_29
                     local r_49, r_50, r_51 = r_27(r_28)
-                    for k_52, v_53 in r_49 do
+                    for k_52, v_53 in r_49, r_50, r_51 do
                         if not v_53.isDots then
                             table.insert(r_26, v_53)
                         end
@@ -22439,7 +22488,7 @@ _L.fn_642 = function(arg1, arg2)
     end
     local ipairs_54 = ipairs
     local r_55, r_56, r_57 = ipairs_54(res_1:GetChildren())
-    for k_58, v_59 in r_55 do
+    for k_58, v_59 in r_55, r_56, r_57 do
         if v_59:IsA("ScreenGui") and v_59.Enabled and v_59 ~= v_2 then
             local res_60 = v_59.Name:lower()
             if res_60:find("dialog") or res_60:find("quest") then
@@ -22456,7 +22505,7 @@ _L.fn_642 = function(arg1, arg2)
             end
         end
     end
-    r_55 = getgenv
+    r_55 = _L._env
     if r_55 then
         r_55 = _L.v_180
         r_56 = false
@@ -22736,7 +22785,7 @@ _L.fn_663 = function(arg1)
         return "Officer Sam [Lvl. 1+]"
     end
     local r_1, r_2, r_3 = pairs(_L.tbl_634)
-    for k_4, v_5 in r_1 do
+    for k_4, v_5 in r_1, r_2, r_3 do
         if v_5.displayName == arg1 or k_4 == arg1 or res_6 == arg1:lower() or res_6 == arg1:lower() then
             return k_4
         end
@@ -22744,7 +22793,7 @@ _L.fn_663 = function(arg1)
     r_1 = pairs
     r_2 = _L.tbl_634
     r_1, r_2, r_3 = r_1(r_2)
-    for k_7, v_8 in r_1 do
+    for k_7, v_8 in r_1, r_2, r_3 do
         local res_9 = arg1:lower()
         local find_10 = res_9.find
         local v_11 = res_9
@@ -22779,11 +22828,11 @@ _L.fn_664 = function(arg1, arg2, arg3)
         local tbl_7 = { res_6, workspace:FindFirstChild("Living"), workspace }
         res_6 = ipairs
         local r_8, r_9, r_10 = res_6(tbl_7)
-        for k_11, v_12 in r_8 do
+        for k_11, v_12 in r_8, r_9, r_10 do
             if v_12 and not v_5 then
                 local ipairs_13 = ipairs
                 local r_14, r_15, r_16 = ipairs_13(v_12:GetChildren())
-                for k_17, v_18 in r_14 do
+                for k_17, v_18 in r_14, r_15, r_16 do
                     if v_18:IsA("Model") and not res_34:GetPlayerFromCharacter(v_18) then
                         local res_19 = v_18.Name:lower()
                         local res_20 = tostring(arg1):lower()
@@ -22841,7 +22890,7 @@ _L.fn_664 = function(arg1, arg2, arg3)
     end
     local v_34 = tick()
     local v_35 = 0
-    local v_36 = false
+    local sawTeleport_36 = false
     while tick() - v_34 < 7 and (_L.v_641 or true) do
         if v_25 then
             v_25.Jump = false
@@ -22861,7 +22910,7 @@ _L.fn_664 = function(arg1, arg2, arg3)
             if res_43 then
                 local ipairs_45 = ipairs
                 local r_46, r_47, r_48 = ipairs_45(res_43:GetDescendants())
-                for k_49, v_50 in r_46 do
+                for k_49, v_50 in r_46, r_47, r_48 do
                     if v_50:IsA("TextLabel") and v_50.Text ~= "" then
                         local v_51 = v_44
                         v_44 = v_51 .. " " .. v_50.Text:lower()
@@ -22869,7 +22918,7 @@ _L.fn_664 = function(arg1, arg2, arg3)
                 end
             end
             if v_44:find("teleport") or v_44:find("beat dio") or v_44:find("телепорт") then
-                v_36 = true
+                sawTeleport_36 = true
                 pcall(function()
                     local res_1 = v_39.Frame:FindFirstChild("ClickContinue", true)
                     if res_1 then
@@ -22892,7 +22941,7 @@ _L.fn_664 = function(arg1, arg2, arg3)
                 break
             end
         else
-            if v_36 then
+            if sawTeleport_36 then
                 break
             end
             if 0.4 < tick() - v_35 then
@@ -22923,7 +22972,7 @@ _L.fn_664 = function(arg1, arg2, arg3)
             end
         end
     end)
-    if (v_36 or v_4) and tick() - v_54 < 6 and (_L.v_641 or true) then
+    if (sawTeleport_36 or v_4) and tick() - v_34 < 12 and (_L.v_641 or true) then
         local Character_55 = v_36.Character
         local v_57 = Character_55 and Character_55:FindFirstChild("HumanoidRootPart")
         if v_57 and 6000 < v_57.Position.X and 6000 < v_57.Position.Z then
@@ -22977,11 +23026,11 @@ _L.fn_665 = function(arg1)
         local huge_1 = math.huge
         local r0_16 = nil
         local r_2, r_3, r_4 = ipairs(tbl_19)
-        for k_5, v_6 in r_2 do
+        for k_5, v_6 in r_2, r_3, r_4 do
             if v_6 then
                 local ipairs_7 = ipairs
                 local r_8, r_9, r_10 = ipairs_7(v_6:GetChildren())
-                for k_11, v_12 in r_8 do
+                for k_11, v_12 in r_8, r_9, r_10 do
                     if v_12:IsA("Model") and not res_34:GetPlayerFromCharacter(v_12) and _L.fn_651(v_12.Name, arg1) and _L.fn_652(v_12) then
                         local v_13 = v_12:FindFirstChild("HumanoidRootPart") or v_12.PrimaryPart or v_12:FindFirstChild("Torso") or v_12:FindFirstChild("UpperTorso") or v_12:FindFirstChild("Head")
                         if v_13 then
@@ -23004,7 +23053,8 @@ _L.fn_665 = function(arg1)
     huge_8 = res_11
     local v_20 = nil
     v_20 = res_10
-    if not v_20 and res_10 and 6000 < res_10 and 6000 < res_10 and res_11 < 4 and not v_20 and (res_11 or true) then
+    local hrp0_10 = v_36.Character and v_36.Character:FindFirstChild("HumanoidRootPart")
+    if not v_20 and hrp0_10 and 6000 < hrp0_10.Position.X and 6000 < hrp0_10.Position.Z then
         res_11 = task_27
         res_11 = res_11.wait
         res_12 = 0.3
@@ -23022,12 +23072,7 @@ _L.fn_665 = function(arg1)
         res_10 = false
         return res_10
     end
-    res_12 = "HumanoidRootPart"
-    res_10 = v_20:FindFirstChild(res_12)
-    if not res_10 and not res_10 and not res_10 and not res_10 then
-        res_12 = "Head"
-        res_10 = v_20:FindFirstChild(res_12)
-    end
+    res_10 = v_20:FindFirstChild("HumanoidRootPart") or v_20.PrimaryPart or v_20:FindFirstChild("Torso") or v_20:FindFirstChild("UpperTorso") or v_20:FindFirstChild("Head")
     if not res_10 then
         res_11 = false
         return res_11
@@ -23052,7 +23097,8 @@ _L.fn_665 = function(arg1)
     res_14 = res_13 ~= "None" and not res_11[res_13]
     res_15 = _L.v_261
     v_16 = 0
-    if res_13 ~= "None" and res_17 and not res_17 then
+    local summoned_17 = v_36.Character and v_36.Character:FindFirstChild("SummonedStand")
+    if res_13 ~= "None" and (not summoned_17 or not summoned_17.Value) then
         res_17 = pcall
         v_18 = function()
             res_6:InvokeServer("ToggleStand", "Toggle")
@@ -23136,7 +23182,7 @@ _L.fn_665 = function(arg1)
     local v_38 = false
     local v_39 = nil
     local v_40 = 0
-    for k_41, v_42 in r_35 do
+    for k_41, v_42 in r_35, r_36, r_37 do
         if _L.fn_637(v_42.name, { enemy = arg1 }, arg1) or _L.fn_651(v_42.name, arg1) then
             v_40 = v_42.curProg
             break
@@ -23227,7 +23273,7 @@ _L.fn_665 = function(arg1)
         end
         local ipairs_58 = ipairs
         local r_59, r_60, r_61 = ipairs_58(_L.fn_636())
-        for k_62, v_63 in r_59 do
+        for k_62, v_63 in r_59, r_60, r_61 do
             if (_L.fn_637(v_63.name, { enemy = arg1 }, arg1) or _L.fn_651(v_63.name, arg1)) and (v_40 < v_63.curProg or v_63.isCompleted) then
                 v_38 = true
                 break
@@ -23243,10 +23289,9 @@ _L.fn_665 = function(arg1)
             v_38 = true
             break
         end
-        r_61 = "Humanoid"
-        r_59 = v_20:FindFirstChildOfClass(r_61)
+        r_59 = v_20:FindFirstChildOfClass("Humanoid")
         r_60 = v_20:FindFirstChild("Health")
-        if r_59 and r_61 <= 0 and 0 < r_61 or r_60 and r_61 and r_61 and r_61 <= 0 then
+        if (r_59 and r_59.Health <= 0) or (r_60 and r_60:IsA("ValueBase") and r_60.Value <= 0 and r_59 and r_59.Health <= 0.1) then
             v_38 = true
             break
         end
@@ -23282,7 +23327,7 @@ _L.fn_665 = function(arg1)
                 v_53 = v_53[res_13]
                 if v_53 then
                     local r_67, r_68, r_69 = ipairs(v_53)
-                    for k_70, v_71 in r_67 do
+                    for k_70, v_71 in r_67, r_68, r_69 do
                         r_35("SpecialMove", { Skill = v_71 })
                     end
                 else
@@ -23291,7 +23336,7 @@ _L.fn_665 = function(arg1)
                     if v_73 then
                         local ipairs_74 = ipairs
                         local r_75, r_76, r_77 = ipairs_74(v_73:GetChildren())
-                        for k_78, v_79 in r_75 do
+                        for k_78, v_79 in r_75, r_76, r_77 do
                             if v_79:IsA("StringValue") and v_79.Value ~= "" and not v_79.Value:lower():find("bandage") and not v_79.Value:lower():find("barrier") then
                                 r_35("SpecialMove", { Skill = v_79.Value })
                             end
@@ -23345,8 +23390,8 @@ _L.fn_666 = function(arg1)
         disableNoclip(arg1)
     elseif _G.YBAItemFarm and _G.YBAItemFarm.disableNoclip then
         _G.YBAItemFarm.disableNoclip(arg1)
-    elseif getgenv()._YBA_Exports and getgenv()._YBA_Exports.disableNoclip then
-        getgenv()._YBA_Exports.disableNoclip(arg1)
+    elseif _L._env()._YBA_Exports and _L._env()._YBA_Exports.disableNoclip then
+        _L._env()._YBA_Exports.disableNoclip(arg1)
     end
 end
 _L.Toggle_661 = _L.Toggle_661(_L.v_662, {
@@ -23514,7 +23559,7 @@ _L.fn_669 = function(arg1)
     local r_1, r_2, r_3 = pairs(_L.tbl_634)
     local v_4 = -1
     local v_5 = "Officer Sam [Lvl. 1+]"
-    for k_6, v_7 in r_1 do
+    for k_6, v_7 in r_1, r_2, r_3 do
         if v_7.minLvl and v_7.minLvl <= arg1 and v_4 < v_7.minLvl then
             v_4 = v_7.minLvl
             v_5 = k_6
@@ -23639,7 +23684,7 @@ _L.Toggle_661 = true
 _L.farmToggleWidgets_660[_L.v_667] = _L.Toggle_661
 _L.v_667 = function()
     local r_1, r_2, r_3 = ipairs(_L.tbl_668)
-    for k_4, v_5 in r_1 do
+    for k_4, v_5 in r_1, r_2, r_3 do
         local v_6 = _L.farmToggleWidgets_660
         v_6[v_5:lower()] = true
     end
@@ -23671,18 +23716,18 @@ _L.Toggle_661 = function()
         "head",
         "debris"
     }
-    for k_8, v_9 in r_4 do
+    for k_8, v_9 in r_4, r_5, r_6 do
         if v_9 then
             local ipairs_10 = ipairs
             local r_11, r_12, r_13 = ipairs_10(v_9:GetChildren())
-            for k_14, v_15 in r_11 do
+            for k_14, v_15 in r_11, r_12, r_13 do
                 if v_15:IsA("Model") and not res_34:GetPlayerFromCharacter(v_15) and v_15:FindFirstChildOfClass("Humanoid") then
                     local res_16 = v_15.Name:gsub("^%s+", ""):gsub("%s+$", "")
                     local res_17 = res_16:lower()
                     if 1 < #res_16 and not _L.farmToggleWidgets_660[res_16:lower()] then
                         local r_18, r_19, r_20 = ipairs(tbl_7)
                         local v_21 = false
-                        for k_22, v_23 in r_18 do
+                        for k_22, v_23 in r_18, r_19, r_20 do
                             if res_17:find(v_23, 1, true) then
                                 v_21 = true
                                 break
@@ -23738,14 +23783,14 @@ _L.fn_671 = function()
         local v_4
         if v_1[1] ~= nil then
             local r_5, r_6, r_7 = ipairs(v_1)
-            for k_8, v_9 in r_5 do
+            for k_8, v_9 in r_5, r_6, r_7 do
                 if type(v_9) == "string" and v_9 ~= "" and not table.find(tbl_2, v_9) then
                     table.insert(tbl_2, v_9)
                 end
             end
         end
         local r_10, r_11, r_12 = pairs(v_1)
-        for k_13, v_14 in r_10 do
+        for k_13, v_14 in r_10, r_11, r_12 do
             if (v_14 == true or v_14 == 1) and type(k_13) == "string" and k_13 ~= "" and not table.find(tbl_2, k_13) then
                 table.insert(tbl_2, k_13)
             end
@@ -23763,14 +23808,14 @@ _L.fn_672 = function()
         local v_4
         if v_1[1] ~= nil then
             local r_5, r_6, r_7 = ipairs(v_1)
-            for k_8, v_9 in r_5 do
+            for k_8, v_9 in r_5, r_6, r_7 do
                 if type(v_9) == "string" and v_9 ~= "" and not table.find(tbl_2, v_9) then
                     table.insert(tbl_2, v_9)
                 end
             end
         end
         local r_10, r_11, r_12 = pairs(v_1)
-        for k_13, v_14 in r_10 do
+        for k_13, v_14 in r_10, r_11, r_12 do
             if (v_14 == true or v_14 == 1) and type(k_13) == "string" and k_13 ~= "" and not table.find(tbl_2, k_13) then
                 table.insert(tbl_2, k_13)
             end
@@ -23803,7 +23848,7 @@ _L.tbl_673.standFarmRespawnConn = nil
 _L.tbl_673.ribFarmRespawnConn = nil
 _L.tbl_673.shinyFarmRespawnConn = nil
 pcall(function()
-    getgenv()._YBA_SF = _L.tbl_673
+    _L._env()._YBA_SF = _L.tbl_673
 end)
 _L.tbl_673.getFarmMethod = function()
     return _L.tbl_673.farmMethod
@@ -23894,8 +23939,8 @@ end
 _L.v_687 = CFrame.new(914.264832, 126.484932, -194.080887, 0.0349707194, 1.18272225e-09, 0.999388337, -5.95965366e-09, 1, -9.74905157e-10, -0.999388337, -5.9219154e-09, 0.0349707194)
 _L.tbl_673.standFarmPosition = _L.v_687
 _L.tbl_673.skySpot = nil
-getgenv()._YBA_StandFarmCF = _L.v_687
-getgenv()._YBA_StandSkySpot = function(arg1)
+_L._env()._YBA_StandFarmCF = _L.v_687
+_L._env()._YBA_StandSkySpot = function(arg1)
     if _L.tbl_673.skySpot then
         return _L.tbl_673.skySpot
     end
@@ -23941,7 +23986,7 @@ _L.fn_691 = function()
     _L.v_690 = nil
     _L.v_688 = nil
 end
-getgenv()._YBA_StandSkyPlatform = function(arg1, arg2)
+_L._env()._YBA_StandSkyPlatform = function(arg1, arg2)
     pcall(function()
         if not arg1 or not arg1.Parent then
             return
@@ -24046,7 +24091,7 @@ sfTableCount = function(arg1)
     end
     local r_1, r_2, r_3 = pairs(arg1)
     local v_4 = 0
-    for k_5, v_6 in r_1 do
+    for k_5, v_6 in r_1, r_2, r_3 do
         if type(v_6) == "string" and v_6 ~= "" then
             v_4 = v_4 + 1
         elseif type(k_5) == "string" and (v_6 == true or v_6 == 1) then
@@ -24065,7 +24110,7 @@ _L.fn_695 = function(arg1, arg2)
         return false
     end
     local r_2, r_3, r_4 = pairs(arg1)
-    for k_5, v_6 in r_2 do
+    for k_5, v_6 in r_2, r_3, r_4 do
         if type(v_6) == "string" and (v_6 == arg2 or _L.fn_694(v_6) == v_1) then
             return true
         end
@@ -24114,7 +24159,7 @@ sfLearnWorthiness = function(arg1)
         Character_1:SetAttribute("WorthinessLearned", true)
     end)
     local r_3, r_4, r_5 = ipairs({ "Worthiness", "Agility I", "Agility II", "Agility III", "Worthiness" })
-    for k_6, v_7 in r_3 do
+    for k_6, v_7 in r_3, r_4, r_5 do
         local r_8, r_9 = pcall(function()
             return v_2:InvokeServer("LearnSkill", { Skill = v_7, SkillTreeType = "Character" })
         end)
@@ -24148,14 +24193,14 @@ clickDialogueFrame = function(arg1, arg2)
             local v_2 = getconnections or get_signal_cons
             if v_2 and arg1:IsA("GuiButton") then
                 local r_3, r_4, r_5 = ipairs({ "MouseButton1Click", "Activated", "MouseButton1Down", "MouseButton1Up" })
-                for k_6, v_7 in r_3 do
+                for k_6, v_7 in r_3, r_4, r_5 do
                     local r_8, r_9 = pcall(function()
                         return arg1[v_7]
                     end)
                     if r_8 and r_9 then
                         local pairs_10 = pairs
                         local r_11, r_12, r_13 = pairs_10(v_2(r_9) or {})
-                        for k_14, v_15 in r_11 do
+                        for k_14, v_15 in r_11, r_12, r_13 do
                             if type(v_15) == "table" or type(v_15) == "userdata" then
                                 if type(v_15.Fire) == "function" then
                                     pcall(function()
@@ -24228,11 +24273,11 @@ useItemDirect = function(arg1, arg2, arg3, arg4)
     if not (res_6 and res_6:FindFirstChild(arg1) or v_2:FindFirstChild(arg1)) and _L.fn_678 then
         local v_8 = _L.fn_678(arg1)
         local r_9, r_10, r_11 = ipairs({ res_6, v_2 })
-        for k_12, v_13 in r_9 do
+        for k_12, v_13 in r_9, r_10, r_11 do
             if v_13 then
                 local ipairs_14 = ipairs
                 local r_15, r_16, r_17 = ipairs_14(v_13:GetChildren())
-                for k_18, v_19 in r_15 do
+                for k_18, v_19 in r_15, r_16, r_17 do
                     if v_19:IsA("Tool") and _L.fn_678(v_19.Name) == v_8 then
                         v_7 = v_19
                         break
@@ -24247,7 +24292,7 @@ useItemDirect = function(arg1, arg2, arg3, arg4)
     if not v_7 then
         return false
     end
-    getgenv()._YBA_IsUsingItem = true
+    _L._env()._YBA_IsUsingItem = true
     pcall(function()
         res_4:EquipTool(v_7)
     end)
@@ -24268,10 +24313,10 @@ useItemDirect = function(arg1, arg2, arg3, arg4)
             task_27.wait(0.08)
             v_26 = res_21 and res_21:FindFirstChild("DialogueGui")
         end
-        getgenv()._YBA_IsUsingItem = false
+        _L._env()._YBA_IsUsingItem = false
         return true
     end
-    getgenv()._YBA_IsUsingItem = false
+    _L._env()._YBA_IsUsingItem = false
     return false
 end
 _L.tbl_697 = {
@@ -24317,7 +24362,7 @@ _L.fn_699 = function()
     v_4[4] = "Worthiness IV"
     v_4[5] = "Worthiness V"
     v_3, v_4, v_5 = v_3(v_4)
-    for k_7, v_8 in v_3 do
+    for k_7, v_8 in v_3, v_4, v_5 do
         pcall(function()
             v_2:InvokeServer("LearnSkill", { Skill = v_8, SkillTreeType = "Character" })
         end)
@@ -24332,7 +24377,7 @@ _L.fn_700 = function()
     if not v_1 then
         local ipairs_2 = ipairs
         local r_3, r_4, r_5 = ipairs_2(workspace:GetDescendants())
-        for k_6, v_7 in r_3 do
+        for k_6, v_7 in r_3, r_4, r_5 do
             if v_7.Name == "Suno the Arrowsmith" and (v_7:IsA("Model") or v_7:IsA("Folder")) then
                 v_1 = v_7
                 break
@@ -24415,7 +24460,7 @@ _L.fn_700 = function()
         local ipairs_23 = ipairs
         local r_24, r_25, r_26 = ipairs_23(v_18:GetDescendants())
         local v_27 = false
-        for k_28, v_29 in r_24 do
+        for k_28, v_29 in r_24, r_25, r_26 do
             if v_29:IsA("TextLabel") and v_29.Text then
                 local res_30 = v_29.Text:upper()
                 if res_30:find("SPEAK TO THE PRESTIGE MASTER") or res_30:find("STEEL BALL RUN") then
@@ -24441,7 +24486,7 @@ _L.fn_700 = function()
                     local ipairs_6 = ipairs
                     local r_7, r_8, r_9 = ipairs_6(res_4:GetChildren())
                     local v_10 = nil
-                    for k_11, v_12 in r_7 do
+                    for k_11, v_12 in r_7, r_8, r_9 do
                         local v_14 = v_12:FindFirstChildWhichIsA("GuiButton", true) or v_12:IsA("GuiButton") and v_12
                         if v_14 and v_14.Visible then
                             local v_16 = v_12:FindFirstChildWhichIsA("TextLabel", true) or v_14:IsA("TextButton") and v_14
@@ -24524,7 +24569,7 @@ _L.fn_703 = function()
     local ipairs_1 = ipairs
     local r_2, r_3, r_4 = ipairs_1(workspace:GetChildren())
     local v_5 = ""
-    for k_6, v_7 in r_2 do
+    for k_6, v_7 in r_2, r_3, r_4 do
         if v_7:IsA("Hint") or v_7:IsA("Message") then
             local v_8 = v_5
             v_5 = v_8 .. " " .. tostring(v_7.Text)
@@ -24559,7 +24604,7 @@ _L.fn_705 = function()
     task_27.wait(0.15)
 end
 _L.fn_706 = function()
-    local _YBA_Exports_2 = getgenv()._YBA_Exports
+    local _YBA_Exports_2 = _L._env()._YBA_Exports
     if _YBA_Exports_2 and _YBA_Exports_2.enableNoclip then
         pcall(_YBA_Exports_2.enableNoclip, "SBR")
     end
@@ -24617,7 +24662,7 @@ _L.fn_712 = function()
     if res_2 then
         local ipairs_4 = ipairs
         local r_5, r_6, r_7 = ipairs_4(res_2:GetChildren())
-        for k_8, v_9 in r_5 do
+        for k_8, v_9 in r_5, r_6, r_7 do
             v_3 = v_9:FindFirstChild("End")
             local res_11 = v_9:FindFirstChild("Start")
             if v_3 and v_3:IsA("BasePart") then
@@ -24627,7 +24672,7 @@ _L.fn_712 = function()
     end
     local r_12, r_13, r_14 = ipairs(tbl_1)
     local tbl_15 = {}
-    for k_16, v_17 in r_12 do
+    for k_16, v_17 in r_12, r_13, r_14 do
         tbl_15[#tbl_15 + 1] = v_17.e
     end
     r_12 = table
@@ -24641,11 +24686,11 @@ _L.fn_712 = function()
     r_13 = ipairs
     r_14 = tbl_1
     local r_18, r_19, r_20 = r_13(r_14)
-    for k_21, v_22 in r_18 do
+    for k_21, v_22 in r_18, r_19, r_20 do
         local v_23 = false
         if v_22.s then
             local r_24, r_25, r_26 = ipairs(tbl_1)
-            for k_27, v_28 in r_24 do
+            for k_27, v_28 in r_24, r_25, r_26 do
                 if v_28 ~= v_22 and (v_28.e.Position - v_22.s.Position).Magnitude < 60 then
                     v_23 = true
                     break
@@ -24670,7 +24715,7 @@ _L.fn_712 = function()
         r_18[v_3] = r_20.e
         v_3 = nil
         local r_29, r_30, r_31 = ipairs(tbl_1)
-        for k_32, v_33 in r_29 do
+        for k_32, v_33 in r_29, r_30, r_31 do
             if not r_19[v_33] and v_33.s and (v_33.s.Position - r_20.e.Position).Magnitude < 60 then
                 v_3 = v_33
                 break
@@ -24708,7 +24753,7 @@ _L.fn_713 = function()
 end
 _L.v_714 = 30
 _L.fn_715 = function()
-    local _YBA_Exports_2 = getgenv()._YBA_Exports
+    local _YBA_Exports_2 = _L._env()._YBA_Exports
     if _YBA_Exports_2 and _YBA_Exports_2.disableNoclip then
         pcall(_YBA_Exports_2.disableNoclip, "SBR")
     end
@@ -24751,7 +24796,7 @@ _L.fn_716 = function(arg1)
         local v_21 = Position_19 + v_20.Unit * math.min(_L.v_709 * res_9, v_20.Magnitude)
         local v_24 = _L.fn_710(v_21.X, v_21.Z, Position_19.Y)
         local Y_25 = Position_19.Y
-        Y_25 = Y_25 + math.clamp((v_24 and v_24 or not v_24 and v_24 or v_7 or Position_19.Y) - _L.v_711 - Position_19.Y, -2000 * res_9, 2000 * res_9)
+        Y_25 = Y_25 + math.clamp((v_24 or Position_19.Y) - _L.v_711 - Position_19.Y, -2000 * res_9, 2000 * res_9)
         Y_25 = math.clamp(Y_25, v_5, v_6)
         r_18.CFrame = CFrame.new(v_21.X, Y_25, v_21.Z)
         r_18.AssemblyLinearVelocity = Vector3.zero
@@ -24783,7 +24828,7 @@ _L.fn_719 = function()
     end
     local ipairs_2 = ipairs
     local r_3, r_4, r_5 = ipairs_2(res_1:GetChildren())
-    for k_6, v_7 in r_3 do
+    for k_6, v_7 in r_3, r_4, r_5 do
         if v_7.Name == "Wall" then
             if v_7:IsA("BasePart") then
                 if v_7.CanCollide then
@@ -24792,7 +24837,7 @@ _L.fn_719 = function()
             else
                 local ipairs_8 = ipairs
                 local r_9, r_10, r_11 = ipairs_8(v_7:GetDescendants())
-                for k_12, v_13 in r_9 do
+                for k_12, v_13 in r_9, r_10, r_11 do
                     if v_13:IsA("BasePart") and v_13.CanCollide then
                         return true
                     end
@@ -24810,7 +24855,7 @@ _L.fn_720 = function()
     end
     local ipairs_2 = ipairs
     local r_3, r_4, r_5 = ipairs_2(res_1:GetDescendants())
-    for k_6, v_7 in r_3 do
+    for k_6, v_7 in r_3, r_4, r_5 do
         if v_7.Name == "End_Line" and v_7:IsA("BasePart") then
             return v_7
         end
@@ -24829,7 +24874,7 @@ _L.fn_721 = function(arg1)
     local v_5 = arg1 and tick() or tick() - _L.v_714
     local Position_6 = r_2.Position
     local r_7, r_8, r_9 = ipairs(v_3)
-    for k_10, v_11 in r_7 do
+    for k_10, v_11 in r_7, r_8, r_9 do
         if not _L.tbl_701.running or not _L.fn_708() then
             _L.fn_715()
             return
@@ -25039,7 +25084,7 @@ _L.fn_724 = function()
         if res_4 then
             local ipairs_5 = ipairs
             local r_6, r_7, r_8 = ipairs_5(res_4:GetDescendants())
-            for k_9, v_10 in r_6 do
+            for k_9, v_10 in r_6, r_7, r_8 do
                 if v_10:IsA("TextButton") and v_10.Name == "Sample" and v_10.Text:match("^%x+%-%x+%-%x+%-%x+%-%x+$") then
                     tbl_2[#tbl_2 + 1] = v_10.Text
                 end
@@ -25119,7 +25164,7 @@ _L.fn_725 = function()
                     local r_7, r_8, r_9 = ipairs_6(res_4:GetChildren())
                     local v_10 = nil
                     local v_11 = nil
-                    for k_12, v_13 in r_7 do
+                    for k_12, v_13 in r_7, r_8, r_9 do
                         local v_15 = v_13:FindFirstChildWhichIsA("GuiButton", true) or v_13:IsA("GuiButton") and v_13
                         if v_15 and v_15.Visible then
                             if not v_11 then
@@ -25220,7 +25265,10 @@ _L.fn_728 = function()
             v_1 = false
             v_2 = true
             v_4 = 0
-            if v_3 and true or not v_3 and 90 < tick() - v_3 then
+            if not v_3 then
+                v_3 = tick()
+            end
+            if 90 < tick() - v_3 then
                 local v_10 = _L.fn_722()
                 if v_10 then
                     pcall(function()
@@ -25239,7 +25287,7 @@ _L.fn_728 = function()
                 v_4 = v_4 + 1
                 v_1 = _L.fn_725()
             end
-        elseif not v_2 and _L.fn_720() and _L.fn_708() and (v_6 or 1500 < select_11) then
+        elseif not v_2 and _L.fn_720() and _L.fn_708() and (v_6 or (function() local _, _h = _L.fn_702(); return _h and 1500 < _h.Position.Z end)()) then
             task_27.wait(1.5)
             v_2 = true
             _L.fn_726("Race started")
@@ -25337,7 +25385,7 @@ _L.fn_737 = function()
         end
         local ipairs_1 = ipairs
         local r_2, r_3, r_4 = ipairs_1(arg1:GetChildren())
-        for k_5, v_6 in r_2 do
+        for k_5, v_6 in r_2, r_3, r_4 do
             if v_6:IsA("Tool") then
                 local Name_7 = v_6.Name
                 local v_8 = _L.fn_678 and _L.fn_678(Name_7) or Name_7
@@ -25355,7 +25403,7 @@ _L.fn_737 = function()
     if v_6 and 0 < #tbl_3 then
         local r_7, r_8, r_9 = ipairs(tbl_3)
         local tbl_10 = {}
-        for k_11, v_12 in r_7 do
+        for k_11, v_12 in r_7, r_8, r_9 do
             if not tbl_10[v_12] then
                 tbl_10[v_12] = true
                 if v_6(v_12, true) then
@@ -25426,26 +25474,15 @@ _L.fn_738 = function()
                 table.insert(tbl_17, "Mysterious Arrow")
             end
             local r_18, r_19, r_20 = ipairs(_L.v_686)
-            for k_21, v_22 in r_18 do
+            for k_21, v_22 in r_18, r_19, r_20 do
                 local res_23 = (_L.fn_678 and _L.fn_678(v_22) or v_22):lower()
                 if not res_23:find("roka") and not res_23:find("rib") and not res_23:find("arrow") then
                     table.insert(tbl_17, v_22)
                 end
             end
-            r_18 = _L.fn_729
-            if not r_18 and (not r_18 or not r_18) and r_18 then
-                r_18 = getgenv
-                r_18 = r_18()
-                r_18 = r_18._YBA_Exports
-                r_18 = r_18.findNearestItem
-            end
-            r_19 = _L.fn_730
-            if not r_19 and (not r_19 or not r_19) and r_19 then
-                r_19 = getgenv
-                r_19 = r_19()
-                r_19 = r_19._YBA_Exports
-                r_19 = r_19.collectSingleItemNormal
-            end
+            local exports_20 = _L._env()._YBA_Exports
+            r_18 = _L.fn_729 or (exports_20 and exports_20.findNearestItem)
+            r_19 = _L.fn_730 or (exports_20 and exports_20.collectSingleItemNormal)
             r_20 = r_18 and r_18(tbl_17)
             if r_20 and not _L.v_207() then
                 v_10 = 0
@@ -25468,7 +25505,7 @@ _L.fn_738 = function()
                     task_27.wait(3)
                     return false, "hopping"
                 end
-                local v_26 = _L.fn_731 or _L.v_279 and _L.v_279.randomSkyRoam or getgenv()._YBA_Exports and getgenv()._YBA_Exports.randomSkyRoam
+                local v_26 = _L.fn_731 or _L.v_279 and _L.v_279.randomSkyRoam or _L._env()._YBA_Exports and _L._env()._YBA_Exports.randomSkyRoam
                 if v_26 then
                     v_26(2)
                 else
@@ -25511,7 +25548,7 @@ _L.fn_739 = function(arg1)
     if not _L.tbl_673.autoRequiem then
         return arg1, nil
     end
-    local v_1 = getgenv and getgenv()._YBA_KeyAllows
+    local v_1 = _L._env()._YBA_KeyAllows
     if type(v_1) == "function" then
         local r_2, r_3 = pcall(v_1, { "paid", "giveaway" })
         if r_2 and not r_3 then
@@ -25572,16 +25609,14 @@ _L.fn_739 = function(arg1)
     local v_14 = arg1
     if useItemDirect("Requiem Arrow", "Requiem Arrow") then
         local v_15 = tick()
-        while true do
-            if tick() - v_15 < 6 and _L.tbl_673.standFarmRunning then
-                local res_17 = v_36:FindFirstChild("PlayerStats")
-                local v_19 = res_17 and res_17:FindFirstChild("Stand") and res_17.Stand.Value or "None"
-                if v_19 ~= "None" and v_19 ~= v_14 then
-                    _L.fn_692("✨ Requiem success! Stand evolved: " .. v_19)
-                    return v_19, "evolved"
-                end
-                task_27.wait(0.1)
+        while tick() - v_15 < 6 and _L.tbl_673.standFarmRunning do
+            local res_17 = v_36:FindFirstChild("PlayerStats")
+            local v_19 = res_17 and res_17:FindFirstChild("Stand") and res_17.Stand.Value or "None"
+            if v_19 ~= "None" and v_19 ~= v_14 then
+                _L.fn_692("✨ Requiem success! Stand evolved: " .. v_19)
+                return v_19, "evolved"
             end
+            task_27.wait(0.1)
         end
     else
         _L.fn_692("Auto Requiem: Failed to equip/use Requiem Arrow.")
@@ -25594,11 +25629,11 @@ sfUseRoka = function(arg1)
     if not arg1 then
         arg1 = 3
     end
-    if _L.v_183 or getgenv()._YBA_SellingBusy then
+    if _L.v_183 or _L._env()._YBA_SellingBusy then
         return false
     end
     _L.v_184 = true
-    getgenv()._YBA_IsEatingRoka = true
+    _L._env()._YBA_IsEatingRoka = true
     local v_1 = 0
     if _L.tbl_673 then
         _L.tbl_673.isEatingRoka = true
@@ -25637,7 +25672,7 @@ sfUseRoka = function(arg1)
                                 task_27.wait(0.1)
                             end
                             pcall(function()
-                                if getgenv()._YBA_directTP then
+                                if _L._env()._YBA_directTP then
                                     v_6.CFrame = _L.v_687
                                 else
                                     _L.fn_675(_L.v_687)
@@ -25665,11 +25700,11 @@ sfUseRoka = function(arg1)
     end)
     task_27.wait(0.2)
     _L.v_184 = false
-    getgenv()._YBA_IsEatingRoka = false
+    _L._env()._YBA_IsEatingRoka = false
     if _L.tbl_673 then
         _L.tbl_673.isEatingRoka = false
     end
-    return v_36.PlayerStats and (v_36.PlayerStats.Stand.Value and "None" == "None" or not v_36.PlayerStats.Stand.Value and "None" == "None") or not v_36.PlayerStats and "None" == "None"
+    return (v_36.PlayerStats and v_36.PlayerStats.Stand.Value or "None") == "None"
 end
 sfUseArrow = function(arg1)
     if not arg1 then
@@ -25698,7 +25733,7 @@ sfUseArrow = function(arg1)
         v_3 = v_3(v_4)
         v_4 = pcall
         v_4(function()
-            local v_1 = getgenv()
+            local v_1 = _L._env()
             v_1._YBA_LastArrowTick = tick()
         end)
         v_4 = useItemDirect
@@ -25719,14 +25754,12 @@ sfUseArrow = function(arg1)
         if v_7 < v_3 then
             _L.tbl_673.farmStats.arrowsUsed = _L.tbl_673.farmStats.arrowsUsed + 1
             local v_8 = tick()
-            while true do
-                if tick() - v_8 < 2 and _L.tbl_673.standFarmRunning then
-                    if (v_36.PlayerStats and v_36.PlayerStats.Stand.Value or "None") ~= "None" then
-                        _L.tbl_673.farmStats.standsGot = _L.tbl_673.farmStats.standsGot + 1
-                        return true
-                    end
-                    task_27.wait(0.1)
+            while tick() - v_8 < 2 and _L.tbl_673.standFarmRunning do
+                if (v_36.PlayerStats and v_36.PlayerStats.Stand.Value or "None") ~= "None" then
+                    _L.tbl_673.farmStats.standsGot = _L.tbl_673.farmStats.standsGot + 1
+                    return true
                 end
+                task_27.wait(0.1)
             end
         else
             local warn_9 = warn
@@ -25737,7 +25770,7 @@ sfUseArrow = function(arg1)
         v_1 = v_1 + 1
         task_27.wait(2)
     end
-    return v_36.PlayerStats and (v_36.PlayerStats.Stand.Value and "None" ~= "None" or not v_36.PlayerStats.Stand.Value and "None" ~= "None") or not v_36.PlayerStats and "None" ~= "None"
+    return (v_36.PlayerStats and v_36.PlayerStats.Stand.Value or "None") ~= "None"
 end
 sfUseRib = function()
     local Character_1 = v_36.Character
@@ -25792,8 +25825,8 @@ skipCurrentShinyStand = function()
             end
             task_27.wait(0.6)
             _L.v_184 = false
-            if getgenv then
-                getgenv()._YBA_IsEatingRoka = false
+            if true then
+                _L._env()._YBA_IsEatingRoka = false
             end
             if _L.tbl_673 then
                 _L.tbl_673.isEatingRoka = false
@@ -25862,7 +25895,7 @@ _L.safePosAnchor_740 = function()
         return shinySoundAsset
     end
     local v_1 = v_52 .. "/fears_notification.mp3"
-    local v_2 = getcustomasset or getsynasset
+    local v_2 = (type(getcustomasset) == "function" and getcustomasset) or (type(getsynasset) == "function" and getsynasset) or nil
     if type(isfile) == "function" and isfile(v_1) and v_2 then
         local r_3, r_4 = pcall(v_2, v_1)
         if r_3 and type(r_4) == "string" and r_4 ~= "" then
@@ -25875,7 +25908,7 @@ _L.safePosAnchor_740 = function()
         if pcall(function()
             local writefile_1 = writefile
             local v_2 = v_1
-            writefile_1(v_2, game:HttpGet("https://www.myinstants.com/media/sounds/fears-to-fathom-notification-sound.mp3"))
+            writefile_1(v_2, _L._httpGet("https://www.myinstants.com/media/sounds/fears-to-fathom-notification-sound.mp3"))
         end) then
             local r_5, r_6 = pcall(v_2, v_1)
             if r_5 and type(r_6) == "string" and r_6 ~= "" then
@@ -26013,14 +26046,14 @@ _L.safePosAnchor_740 = function(arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8)
             end
             v_2 = false
             return v_2
-        elseif sfCheckStandResult_1 == "continue" and 0 < v_2 then
-            local v_3 = _L.fn_692
-            v_3("Got stand from " .. tostring(arg2 or "item") .. ", using roka immediately...")
-            v_3 = sfUseRoka
-            v_3 = v_3()
-            if v_3 and tick() - v_4 < 1.5 and _L.tbl_673.standFarmRunning then
-                if arg8.Stand.Value == "None" then
-                else
+        elseif sfCheckStandResult_1 == "continue" and 0 < (arg2 or 0) then
+            _L.fn_692("Got stand from " .. tostring(arg2 or "item") .. ", using roka immediately...")
+            if sfUseRoka() then
+                local rokaWait_4 = tick()
+                while tick() - rokaWait_4 < 1.5 and _L.tbl_673.standFarmRunning do
+                    if arg8.Stand.Value == "None" then
+                        break
+                    end
                     task_27.wait(0.08)
                 end
             end
@@ -26204,7 +26237,7 @@ _L.safePosAnchor_740 = function(arg1, arg2, arg3, arg4, arg5, arg6, arg7)
     local v_9 = _L.v_679["Rib Cage of The Saint's Corpse"] or 10
     local v_10 = v_1 ~= "Lucky Arrow" and arg4 < arg5
     local v_11 = (v_1 == "Arrow" or v_1 == "Lucky Arrow" or v_1 == "Rib Cage") and arg2 < arg6
-    local v_12 = v_1 == "Rib Cage" and _L.fn_674("Rib Cage of The Saint's Corpse") < v_2
+    local v_12 = v_1 == "Rib Cage" and _L.fn_674("Rib Cage of The Saint's Corpse") < v_9
     local v_13 = v_1 == "Lucky Arrow" and _L.fn_674("Lucky Arrow") < 1
     if not v_11 and not v_12 and not v_10 and not v_13 then
         return
@@ -26390,7 +26423,7 @@ _L.safePosAnchor_740 = function(arg1)
     end
     local r_1, r_2, r_3 = ipairs(arg1 or {})
     local tbl_4 = {}
-    for k_5, v_6 in r_1 do
+    for k_5, v_6 in r_1, r_2, r_3 do
         if v_6 == "Rokakaka" or v_6 == "Mysterious Arrow" then
             tbl_4[#tbl_4 + 1] = v_6
         end
@@ -26407,7 +26440,7 @@ _L.safePosAnchor_740 = function(arg1)
     for i_8 = r_2, r_3, v_7 do
         local r_9, r_10, r_11 = ipairs(tbl_4)
         local v_12 = false
-        for k_13, v_14 in r_9 do
+        for k_13, v_14 in r_9, r_10, r_11 do
             if sfBuyMissingItem(v_14, 1) then
                 r_1[v_14] = (r_1[v_14] or 0) + 1
                 v_12 = true
@@ -26429,7 +26462,7 @@ _L.safePosAnchor_740 = function(arg1)
     r_3 = pairs
     v_7 = r_1
     local r_15, r_16, r_17 = r_3(v_7)
-    for k_18, v_19 in r_15 do
+    for k_18, v_19 in r_15, r_16, r_17 do
         r_2[#r_2 + 1] = v_19 .. "x " .. k_18
     end
     r_15 = #r_2
@@ -26457,8 +26490,8 @@ _L.safePosAnchor_740 = function(arg1, arg2, arg3)
         arg3 = 20
     end
     local v_4 = tick() + arg3
-    getgenv()._blacklistedItems = {}
-    getgenv()._lastItemTarget = nil
+    _L._env()._blacklistedItems = {}
+    _L._env()._lastItemTarget = nil
     local v_5 = workspace:FindFirstChild("Item_Spawns") and workspace.Item_Spawns:FindFirstChild("Items")
     local v_6 = false
     if (_L.fn_680() or _L.tbl_673 and _L.tbl_673.serverHopNoItems) and v_1 == 0 and v_5 and #v_5:GetChildren() == 0 then
@@ -26472,8 +26505,8 @@ _L.safePosAnchor_740 = function(arg1, arg2, arg3)
         if #v_7 == 0 then
             break
         end
-        local v_8 = _L.fn_729 or getgenv()._YBA_Exports and getgenv()._YBA_Exports.findNearestItem
-        local v_10 = _L.fn_730 or getgenv()._YBA_Exports and getgenv()._YBA_Exports.collectSingleItemNormal
+        local v_8 = _L.fn_729 or _L._env()._YBA_Exports and _L._env()._YBA_Exports.findNearestItem
+        local v_10 = _L.fn_730 or _L._env()._YBA_Exports and _L._env()._YBA_Exports.collectSingleItemNormal
         local v_11 = v_8 and v_8(v_7)
         if v_11 and not _L.v_207() then
             v_6 = true
@@ -26482,13 +26515,13 @@ _L.safePosAnchor_740 = function(arg1, arg2, arg3)
             end
             task_27.wait(0.1)
         else
-            getgenv()._lastItemTarget = nil
-            getgenv()._blacklistedItems = {}
+            _L._env()._lastItemTarget = nil
+            _L._env()._blacklistedItems = {}
             if v_3 then
                 break
             end
             if not _L.v_207() then
-                local v_12 = _L.fn_731 or getgenv()._YBA_Exports and getgenv()._YBA_Exports.randomSkyRoam
+                local v_12 = _L.fn_731 or _L._env()._YBA_Exports and _L._env()._YBA_Exports.randomSkyRoam
                 if v_12 then
                     local v_13 = v_12
                     v_13(2, yba_throttledPredicate(function()
@@ -26656,8 +26689,8 @@ _L.fn_759 = function()
                 _L.tbl_673.standFarmRunning = false
                 _L.fn_745()
                 task_27.wait(1)
-                if getgenv().YBAItemFarm and getgenv().YBAItemFarm.startStandFarm then
-                    getgenv().YBAItemFarm.startStandFarm()
+                if _L._env().YBAItemFarm and _L._env().YBAItemFarm.startStandFarm then
+                    _L._env().YBAItemFarm.startStandFarm()
                 end
                 return
             end
@@ -26926,7 +26959,7 @@ _L.fn_759 = function()
                 if 0 < #v_40 and not _L.v_207() then
                     local r_41, r_42, r_43 = ipairs(v_40)
                     local v_44 = false
-                    for k_45, v_46 in r_41 do
+                    for k_45, v_46 in r_41, r_42, r_43 do
                         if _L.fn_756(v_46) then
                             v_44 = true
                         end
@@ -26973,8 +27006,8 @@ startStandFarm = function()
         end)
         return
     end
-    if getgenv then
-        getgenv()._YBA_startStandFarmWaiting = false
+    if true then
+        _L._env()._YBA_startStandFarmWaiting = false
     end
     fn_51("stand farm STARTED (in main game)")
     if _L.fn_758 then
@@ -26996,10 +27029,10 @@ startStandFarm = function()
     v_2(_L.fn_759)
 end
 stopStandFarm = function()
-    if getgenv then
-        getgenv()._YBA_startStandFarmWaiting = false
+    if true then
+        _L._env()._YBA_startStandFarmWaiting = false
     end
-    local _YBA_CancelHops_1 = getgenv()._YBA_CancelHops
+    local _YBA_CancelHops_1 = _L._env()._YBA_CancelHops
     if _YBA_CancelHops_1 then
         pcall(_YBA_CancelHops_1)
     end
@@ -27036,7 +27069,7 @@ stopStandFarm = function()
 end
 _L.standFarmTarget_760 = _L.tbl_673.standFarmTarget
 _L.shinyFarmTarget_761 = _L.tbl_673.shinyFarmTarget
-getgenv().RAILhub_StandFarmCleanup = function()
+_L._env().RAILhub_StandFarmCleanup = function()
     _L.tbl_673.standFarmRunning = false
     standFarmArmed = false
     if _L.tbl_673.standFarmRespawnConn then
@@ -27155,8 +27188,8 @@ _L.fn_779 = function()
                 _L.tbl_673.ribFarmRunning = false
                 fn_3()
                 task_27.wait(1)
-                if getgenv().YBAItemFarm and getgenv().YBAItemFarm.startRibFarm then
-                    getgenv().YBAItemFarm.startRibFarm()
+                if _L._env().YBAItemFarm and _L._env().YBAItemFarm.startRibFarm then
+                    _L._env().YBAItemFarm.startRibFarm()
                 end
                 return
             end
@@ -27237,22 +27270,20 @@ _L.fn_779 = function()
                                 _L.fn_776()
                                 task_27.wait(0.1)
                                 local v_24 = tick()
-                                while true do
-                                    if tick() - v_24 < 2 and _L.tbl_673.ribFarmRunning then
-                                        if res_15.Stand.Value ~= "None" then
-                                        end
-                                        task_27.wait(0.08)
+                                while tick() - v_24 < 2 and _L.tbl_673.ribFarmRunning do
+                                    if res_15.Stand.Value ~= "None" then
+                                        break
                                     end
+                                    task_27.wait(0.08)
                                 end
                             elseif Value_16 ~= "None" and 0 < _L.fn_768("Rokakaka") then
                                 _L.fn_777()
                                 local v_25 = tick()
-                                while true do
-                                    if tick() - v_25 < 1.5 and _L.tbl_673.ribFarmRunning then
-                                        if res_15.Stand.Value == "None" then
-                                        end
-                                        task_27.wait(0.08)
+                                while tick() - v_25 < 1.5 and _L.tbl_673.ribFarmRunning do
+                                    if res_15.Stand.Value == "None" then
+                                        break
                                     end
+                                    task_27.wait(0.08)
                                 end
                             elseif Value_16 ~= "None" and _L.fn_768("Rokakaka") == 0 then
                                 if 0 < _L.fn_769("Rokakaka", 1, function()
@@ -27424,8 +27455,8 @@ _L.fn_797 = function()
                 _L.tbl_673.shinyFarmRunning = false
                 fn_3()
                 task_27.wait(1)
-                if getgenv().YBAItemFarm and getgenv().YBAItemFarm.startShinyFarm then
-                    getgenv().YBAItemFarm.startShinyFarm()
+                if _L._env().YBAItemFarm and _L._env().YBAItemFarm.startShinyFarm then
+                    _L._env().YBAItemFarm.startShinyFarm()
                 end
                 return
             end
@@ -27683,7 +27714,7 @@ _L.fn_805 = function(arg1, arg2)
     end
     local ipairs_1 = ipairs
     local r_2, r_3, r_4 = ipairs_1(arg1:GetChildren())
-    for k_5, v_6 in r_2 do
+    for k_5, v_6 in r_2, r_3, r_4 do
         if v_6:IsA("TextLabel") and v_6.Name ~= "PaidBadge" then
             v_6.Size = UDim2.new(1, -78, v_6.Size.Y.Scale, v_6.Size.Y.Offset)
             break
@@ -27778,7 +27809,7 @@ _L.fn_807 = function(arg1)
         return
     end
     local r_2, r_3, r_4 = ipairs(_L.v_279.paidTracked)
-    for k_5, v_6 in r_2 do
+    for k_5, v_6 in r_2, r_3, r_4 do
         if v_6.row == Parent_1 then
             return
         end
@@ -27800,11 +27831,11 @@ _L.fn_807 = function(arg1)
 end
 _L.fn_808 = function()
     local r_1, r_2, r_3 = ipairs(_L.v_279.paidTracked)
-    for k_4, v_5 in r_1 do
+    for k_4, v_5 in r_1, r_2, r_3 do
         local v_6 = _L.v_279.paidRules[v_5.name]
         local v_9 = true
-        v_9 = type(v_6) ~= "function" or r_7 and r_8 == true
-        if getgenv and getgenv().YBA_PREVIEW_BADGES == true then
+        v_9 = type(v_6) ~= "function" or v_6() == true
+        if _L._env().YBA_PREVIEW_BADGES == true then
             v_9 = true
         end
         local res_10 = v_5.row:FindFirstChild("PaidBadge")
@@ -27834,7 +27865,7 @@ _L.fn_809 = function()
     pcall(function()
         local ipairs_1 = ipairs
         local r_2, r_3, r_4 = ipairs_1(v_1:GetDescendants())
-        for k_5, v_6 in r_2 do
+        for k_5, v_6 in r_2, r_3, r_4 do
             if v_6:IsA("TextLabel") then
                 _L.fn_807(v_6)
             end
@@ -27873,15 +27904,14 @@ _L.v_279.paidBadge = function(arg1, arg2)
         v_1 = _L.v_806
         if v_1 then
             v_1 = _L.v_248
-            if v_1 and not v_1 then
-                v_1 = _L.v_248
-                v_1 = v_1.Frame
+            if not v_1 and _L.v_248 then
+                v_1 = _L.v_248.Frame or _L.v_248.Base
             end
             v_2 = pcall
             v_3 = function()
                 local ipairs_1 = ipairs
                 local r_2, r_3, r_4 = ipairs_1(v_1:GetDescendants())
-                for k_5, v_6 in r_2 do
+                for k_5, v_6 in r_2, r_3, r_4 do
                     if v_6:IsA("TextLabel") then
                         _L.fn_807(v_6)
                     end
@@ -27894,7 +27924,7 @@ _L.v_279.paidBadge = function(arg1, arg2)
     end)
 end
 _L.v_279.paidAllowed = function(arg1)
-    local v_1 = getgenv and getgenv()._YBA_KeyGateCheck
+    local v_1 = _L._env()._YBA_KeyGateCheck
     if type(v_1) ~= "function" then
         return false
     end
@@ -28036,13 +28066,13 @@ _L.u_812 = function(arg1, arg2, arg3)
         return nil
     end
     local r_1, r_2, r_3 = ipairs(arg2)
-    for k_4, v_5 in r_1 do
+    for k_4, v_5 in r_1, r_2, r_3 do
         if arg1[v_5] ~= nil then
             return arg1[v_5]
         end
         local r_6, r_7, r_8 = pairs(arg1)
-        for k_9, v_10 in r_6 do
-            if type(k_9) == "string" and res_11 == v_5:lower() then
+        for k_9, v_10 in r_6, r_7, r_8 do
+            if type(k_9) == "string" and k_9:lower() == v_5:lower() then
                 return v_10
             end
         end
@@ -28063,7 +28093,7 @@ _L.u_812 = function(arg1, arg2, arg3)
     r_2 = ipairs
     r_3 = r_1
     local r_12, r_13, r_14 = r_2(r_3)
-    for k_15, v_16 in r_12 do
+    for k_15, v_16 in r_12, r_13, r_14 do
         if type(arg1[v_16]) == "table" then
             local v_17 = _L.u_812(arg1[v_16], arg2, arg3 - 1)
             if v_17 ~= nil then
@@ -28074,7 +28104,7 @@ _L.u_812 = function(arg1, arg2, arg3)
     r_12 = pairs
     r_13 = arg1
     r_12, r_13, r_14 = r_12(r_13)
-    for k_18, v_19 in r_12 do
+    for k_18, v_19 in r_12, r_13, r_14 do
         if type(v_19) == "table" then
             local v_20 = _L.u_812(v_19, arg2, arg3 - 1)
             if v_20 ~= nil then
@@ -28102,7 +28132,9 @@ _L.fn_813 = function(arg1)
         return rawget(shared, arg1)
     end
     pcall(function()
-        u_1 = getfenv()[arg1]
+        if type(getfenv) == "function" then
+            u_1 = getfenv()[arg1]
+        end
     end)
     return u_1
 end
@@ -28113,14 +28145,12 @@ _L.fn_815 = function()
     local v_1 = nil
     local v_2 = _L.fn_814()
     pcall(function()
-        local v_1 = "rbxcache/railhub_key_meta.json"
-        if isfile and isfile("rbxcache/railhub_key_meta.json") then
+        local metaPath_1 = "rbxcache/railhub_key_meta.json"
+        if type(isfile) == "function" and type(readfile) == "function" and isfile(metaPath_1) then
             local JSONDecode_2 = game:GetService("HttpService").JSONDecode
             local res_3 = game:GetService("HttpService")
-            JSONDecode_2 = JSONDecode_2(res_3, readfile(v_1))
-            res_3 = type
-            res_3 = res_3(JSONDecode_2)
-            if res_3 == "table" then
+            JSONDecode_2 = JSONDecode_2(res_3, readfile(metaPath_1))
+            if type(JSONDecode_2) == "table" then
                 v_1 = JSONDecode_2
             end
         end
@@ -28128,7 +28158,7 @@ _L.fn_815 = function()
     if type(v_1) ~= "table" then
         return nil
     end
-    if v_2 and v_2 ~= "" and v_1.key and tostring(v_1.key) ~= "" and v_3 ~= tostring(v_2) then
+    if v_2 and v_2 ~= "" and v_1.key and tostring(v_1.key) ~= "" and tostring(v_1.key) ~= tostring(v_2) then
         return nil
     end
     return v_1
@@ -28282,7 +28312,7 @@ _L.fn_819 = function()
         "expireDate",
         "expiration_date"
     })) then
-        local v_4 = getgenv and getgenv().__RAIL_session or _G.__RAIL_session or shared and shared.__RAIL_session
+        local v_4 = _L._env().__RAIL_session or _G.__RAIL_session or shared and shared.__RAIL_session
         if type(v_4) == "table" and type(v_4.data) == "table" and v_4.data.expires_at then
             v_3 = v_4.data.expires_at
         end
@@ -28326,7 +28356,7 @@ _L.fn_819 = function()
         "group",
         "tier"
     })) then
-        local v_9 = getgenv and getgenv().__RAIL_session or _G.__RAIL_session or shared and shared.__RAIL_session
+        local v_9 = _L._env().__RAIL_session or _G.__RAIL_session or shared and shared.__RAIL_session
         if type(v_9) == "table" and type(v_9.data) == "table" and v_9.data.folder_name then
             v_8 = v_9.data.folder_name
         end
@@ -28430,11 +28460,11 @@ _L.fn_821 = function()
     end
     return _L.fn_820(r_7), r_4 == true, r_6
 end
-getgenv()._YBA_GetKeyTier = function()
+_L._env()._YBA_GetKeyTier = function()
     local r_1, r_2, r_3 = _L.fn_821()
     return r_1, r_2, r_3
 end
-getgenv()._YBA_KeyAllows = function(arg1)
+_L._env()._YBA_KeyAllows = function(arg1)
     if type(arg1) == "string" then
         arg1 = { arg1 }
     end
@@ -28446,7 +28476,7 @@ getgenv()._YBA_KeyAllows = function(arg1)
         return false
     end
     local r_3, r_4, r_5 = ipairs(arg1)
-    for k_6, v_7 in r_3 do
+    for k_6, v_7 in r_3, r_4, r_5 do
         if _L.fn_820(v_7) == r_1 then
             return true
         end
@@ -28454,10 +28484,10 @@ getgenv()._YBA_KeyAllows = function(arg1)
     r_3 = false
     return r_3
 end
-getgenv()._YBA_KeyGateCheck = function(arg1, arg2, arg3)
+_L._env()._YBA_KeyGateCheck = function(arg1, arg2, arg3)
     local v_1 = true
     if type(arg2) == "table" then
-        local _YBA_KeyAllows_2 = getgenv()._YBA_KeyAllows
+        local _YBA_KeyAllows_2 = _L._env()._YBA_KeyAllows
         if type(_YBA_KeyAllows_2) == "function" then
             local r_3, r_4 = pcall(_YBA_KeyAllows_2, arg2)
             v_1 = r_3 and r_4 == true
@@ -28483,7 +28513,7 @@ _L.fn_824 = function()
     local ipairs_2 = ipairs
     local r_3, r_4, r_5 = ipairs_2(v_1:GetChildren())
     local v_6 = nil
-    for k_7, v_8 in r_3 do
+    for k_7, v_8 in r_3, r_4, r_5 do
         if v_8:IsA("ScreenGui") and (v_8.Name == "MacLib" or v_8:FindFirstChild("Base", true)) then
             local res_9 = v_8:FindFirstChild("UserAndDisplayFrame", true)
             if res_9 then
@@ -28495,7 +28525,7 @@ _L.fn_824 = function()
     if not v_6 then
         r_3 = ipairs
         r_3, r_4, r_5 = r_3(v_1:GetDescendants())
-        for k_10, v_11 in r_3 do
+        for k_10, v_11 in r_3, r_4, r_5 do
             if v_11:IsA("Frame") and v_11.Name == "UserAndDisplayFrame" then
                 v_6 = v_11
                 break
@@ -28614,7 +28644,7 @@ _L.fn_825 = function()
     if _L.v_823 and _L.v_823.Parent then
         pcall(function()
             if not DEV_MODE then
-                local v_1 = type(v_1) == "table" or getgenv and getgenv().__RAIL_session or rawget(_G, "__RAIL_session")
+                local v_1 = type(getgenv) == "function" and getgenv().__RAIL_session or rawget(_G, "__RAIL_session") or type(shared) == "table" and shared.__RAIL_session
                 if type(v_1) == "table" and v_1.free == true then
                     _L.v_823.Visible = false
                     return
@@ -28746,11 +28776,11 @@ _L.v_827.MouseButton1Click:Connect(function()
     local v_3 = _L.v_248 and _L.v_248.Settings and _L.v_248.Settings.Title or "RAIL|hub"
     local ipairs_4 = ipairs
     local r_5, r_6, r_7 = ipairs_4((gethui and gethui() or game:GetService("CoreGui")):GetChildren())
-    for k_8, v_9 in r_5 do
+    for k_8, v_9 in r_5, r_6, r_7 do
         if v_9:IsA("ScreenGui") then
             local ipairs_10 = ipairs
             local r_11, r_12, r_13 = ipairs_10(v_9:GetDescendants())
-            for k_14, v_15 in r_11 do
+            for k_14, v_15 in r_11, r_12, r_13 do
                 if v_15:IsA("TextLabel") and v_15.Text == v_3 then
                     v_9.Enabled = not v_9.Enabled
                     return
@@ -28827,7 +28857,7 @@ _L.v_839 = Instance.new("UICorner")
 _L.v_839.CornerRadius = UDim.new(0, 10)
 _L.v_839.Parent = _L.v_838
 _L.fn_840 = function()
-    _L.v_838.Visible = getgenv and getgenv().YBA_ShowStopButton == true or not res_41.KeyboardEnabled
+    _L.v_838.Visible = _L._env().YBA_ShowStopButton == true or not res_41.KeyboardEnabled
 end
 _L.fn_840()
 res_41:GetPropertyChangedSignal("KeyboardEnabled"):Connect(_L.fn_840)
@@ -28836,12 +28866,12 @@ _L.fn_841 = function()
     if YBAItemFarm_2 and YBAItemFarm_2.stopAllFarms then
         pcall(YBAItemFarm_2.stopAllFarms)
     end
-    local v_3 = getgenv and getgenv().RAILhub_ToggleAutoPrestige or _G.toggleAutoPrestige
+    local v_3 = _L._env().RAILhub_ToggleAutoPrestige or _G.toggleAutoPrestige
     if v_3 then
         pcall(v_3, false)
     end
     local r_4, r_5, r_6 = pairs(_L.v_279.farmToggleWidgets or {})
-    for k_7, v_8 in r_4 do
+    for k_7, v_8 in r_4, r_5, r_6 do
         if v_8 and v_8.UpdateState then
             pcall(function()
                 v_8:UpdateState(false)
@@ -28856,7 +28886,7 @@ _L.fn_841 = function()
         r_4(r_5, r_6)
     end
 end
-getgenv()._YBA_StopAllFarms = _L.fn_841
+_L._env()._YBA_StopAllFarms = _L.fn_841
 _L.v_842 = false
 _L.v_843 = false
 _L.v_844 = nil
@@ -28979,7 +29009,7 @@ _L.fn_849 = function()
         arg1 = math.min(arg1, 0.1)
         v_6 = v_6 + arg1
         local r_3, r_4, r_5 = ipairs(tbl_5)
-        for k_6, v_7 in r_3 do
+        for k_6, v_7 in r_3, r_4, r_5 do
             v_7.py = v_7.py + v_7.vy * arg1
             if Y_2 < v_7.py then
                 v_7.py = -6
@@ -28998,9 +29028,9 @@ _L.fn_849 = function()
     v_7 = true
     return v_7
 end
-getgenv()._YBA_setMenuSnow = function(arg1)
-    local v_1 = getgenv()._YBA_isWinterSeason and getgenv()._YBA_isWinterSeason()
-    if arg1 and getgenv()._YBA_isWinterSeason and getgenv()._YBA_isWinterSeason() then
+_L._env()._YBA_setMenuSnow = function(arg1)
+    local v_1 = _L._env()._YBA_isWinterSeason and _L._env()._YBA_isWinterSeason()
+    if arg1 and _L._env()._YBA_isWinterSeason and _L._env()._YBA_isWinterSeason() then
         task_27.spawn(function()
             local v_1 = 1
             local v_2 = 25
@@ -29017,7 +29047,7 @@ getgenv()._YBA_setMenuSnow = function(arg1)
     end
 end
 if _L.v_65("MenuSnow", true) then
-    getgenv()._YBA_setMenuSnow(true)
+    _L._env()._YBA_setMenuSnow(true)
 end
 _L.GlobalSetting_850 = _L.v_248.GlobalSetting
 _L.v_851 = _L.v_248
@@ -29037,8 +29067,8 @@ _L.GlobalSetting_850 = _L.GlobalSetting_850(_L.v_851, {
     Default = _L.v_65("MenuSnow", true),
     Callback = function(arg1)
         v_64("MenuSnow", arg1)
-        if getgenv()._YBA_setMenuSnow then
-            getgenv()._YBA_setMenuSnow(arg1)
+        if _L._env()._YBA_setMenuSnow then
+            _L._env()._YBA_setMenuSnow(arg1)
         end
     end
 })
@@ -29064,7 +29094,7 @@ _L.GlobalSetting_850 = _L.GlobalSetting_850(_L.v_851, {
                     local Bottom_2 = _L.v_248.Frame.Bottom
                     local pairs_3 = pairs
                     local r_4, r_5, r_6 = pairs_3(Bottom_2:GetChildren())
-                    for k_7, v_8 in r_4 do
+                    for k_7, v_8 in r_4, r_5, r_6 do
                         v_1 = v_8:IsA("ImageLabel")
                         if v_1 or v_1 then
                             v_1 = arg1
@@ -29098,7 +29128,7 @@ _L.GlobalSetting_850 = _L.GlobalSetting_850(_L.v_851, {
                         r_5 = true
                         r_6 = pairs
                         local r_9, r_10, r_11 = r_6(Bottom_2:GetChildren())
-                        for k_12, v_13 in r_9 do
+                        for k_12, v_13 in r_9, r_10, r_11 do
                             if v_13.Visible then
                                 r_5 = false
                                 break
@@ -29116,7 +29146,7 @@ _L.GlobalSetting_850 = _L.GlobalSetting_850(_L.v_851, {
                     while 0 < #tbl_14 do
                         local pairs_15 = pairs
                         local r_16, r_17, r_18 = pairs_15(table.remove(tbl_14):GetChildren())
-                        for k_19, v_20 in r_16 do
+                        for k_19, v_20 in r_16, r_17, r_18 do
                             if (v_20.Name:find("User") or v_20.Name:find("Avatar") or v_20.Name:find("Profile") or v_20.Name:find("Name")) and (v_20:IsA("Frame") or v_20:IsA("ImageLabel") or v_20:IsA("TextLabel") or v_20:IsA("ViewportFrame")) then
                                 v_20.Visible = arg1
                             end
@@ -29143,7 +29173,7 @@ _L.GlobalSetting_850 = _L.GlobalSetting_850(_L.v_851, {
 })
 _L.tbl_852.Watermark = _L.GlobalSetting_850
 _L.GlobalSetting_850 = "allvars"
-if _G[_L.GlobalSetting_850] and v_853 then
+if _G[_L.GlobalSetting_850] and type(_G[_L.GlobalSetting_850]._rt) == "table" then
     _L.GlobalSetting_850 = "allvars"
     local v_854 = _G[_L.GlobalSetting_850]
     _L.GlobalSetting_850 = "_rt"
@@ -29275,7 +29305,7 @@ _L.fn_858 = function(arg1, arg2)
             v_1 = ipairs
             v_2 = arg2
             v_1, v_2, v_3 = v_1(v_2)
-            for k_5, v_6 in v_1 do
+            for k_5, v_6 in v_1, v_2, v_3 do
                 if type(v_6) == "string" then
                     table.insert(arg1, v_6)
                 end
@@ -29284,7 +29314,7 @@ _L.fn_858 = function(arg1, arg2)
             v_1 = pairs
             v_2 = arg2
             v_1, v_2, v_3 = v_1(v_2)
-            for k_7, v_8 in v_1 do
+            for k_7, v_8 in v_1, v_2, v_3 do
                 if v_8 == true and type(k_7) == "string" then
                     table.insert(arg1, k_7)
                 end
@@ -29313,7 +29343,7 @@ _L.Dropdown_859(_L.v_860, {
     Name = "Travel Method",
     Options = { "Teleport", "Tween" },
     Default = (function()
-        if getgenv()._YBA_bypassSuccess ~= true then
+        if _L._env()._YBA_bypassSuccess ~= true then
             return "Tween"
         end
         local v_1 = _L.v_65 and _L.v_65("FarmTravelMethod")
@@ -29327,8 +29357,8 @@ _L.Dropdown_859(_L.v_860, {
         return "Teleport"
     end)(),
     Callback = function(arg1)
-        if getgenv()._YBA_bypassSuccess ~= true then
-            getgenv()._YBA_directTP = false
+        if _L._env()._YBA_bypassSuccess ~= true then
+            _L._env()._YBA_directTP = false
             if arg1 == "Teleport" then
                 _L.fn_249("Travel Method", "Teleport is unavailable: the anti-teleport bypass is not active on this executor. Using Tween.")
             end
@@ -29336,7 +29366,7 @@ _L.Dropdown_859(_L.v_860, {
         end
         v_64("FarmTravelMethod", arg1)
         v_64("UseTeleportFarm", arg1 == "Teleport")
-        getgenv()._YBA_directTP = arg1 == "Teleport"
+        _L._env()._YBA_directTP = arg1 == "Teleport"
     end
 })
 _L.Dropdown_859 = _L.res_856.Dropdown
@@ -29348,7 +29378,7 @@ _L.Dropdown_859(_L.v_860, {
     Default = _L.v_65("FarmPosMethod", "Up"),
     Callback = function(arg1)
         v_64("FarmPosMethod", arg1)
-        getgenv().InstantMethod = arg1
+        _L._env().InstantMethod = arg1
     end
 })
 _L.Dropdown_859 = "farmToggleWidgets"
@@ -29634,7 +29664,7 @@ _L.tonumber_862 = "Default"
 _L.v_863[_L.tonumber_862] = _L.v_65("AP", false)
 _L.tonumber_862 = "Callback"
 _L.v_863[_L.tonumber_862] = function(arg1)
-    local v_1 = getgenv and getgenv().RAILhub_ToggleAutoPrestige or _G.toggleAutoPrestige or _L.GlobalSetting_850
+    local v_1 = _L._env().RAILhub_ToggleAutoPrestige or _G.toggleAutoPrestige or _L.GlobalSetting_850
     if v_1 then
         v_1(arg1)
     else
@@ -29644,7 +29674,7 @@ _L.v_863[_L.tonumber_862] = function(arg1)
                 local v_1 = tick()
                 local v_2 = nil
                 while tick() - v_1 < 15 do
-                    v_2 = getgenv and getgenv().RAILhub_ToggleAutoPrestige or _G.toggleAutoPrestige or _L.GlobalSetting_850
+                    v_2 = _L._env().RAILhub_ToggleAutoPrestige or _G.toggleAutoPrestige or _L.GlobalSetting_850
                     if v_2 then
                         break
                     end
@@ -29713,11 +29743,8 @@ if _L.Dropdown_859 then
         _L.v_860 = _L.Dropdown_859[_L.v_860]
         _L.v_861 = true
         _L.v_860(_L.v_861)
-    elseif _L.v_279 and _L.v_860 then
-        _L.v_860 = "setAutoSellMax"
-        _L.v_860 = _L.v_279[_L.v_860]
-        _L.v_861 = true
-        _L.v_860(_L.v_861)
+    elseif _L.v_279 and type(_L.v_279.setAutoSellMax) == "function" then
+        _L.v_279.setAutoSellMax(true)
     else
         _L.v_860 = setAutoSellMax
         if _L.v_860 then
@@ -29766,8 +29793,8 @@ _L.Toggle_867(_L.v_868, {
     Default = _L.v_65("PESP", false),
     Callback = function(arg1)
         v_64("PESP", arg1)
-        if getgenv()._YBA_setPlayerESP then
-            getgenv()._YBA_setPlayerESP(arg1)
+        if _L._env()._YBA_setPlayerESP then
+            _L._env()._YBA_setPlayerESP(arg1)
         end
     end
 })
@@ -29775,10 +29802,10 @@ _L.Toggle_867 = _L.res_866.Toggle
 _L.v_868 = _L.res_866
 _L.fn_869 = function(arg1, arg2, arg3)
     v_64(arg1, arg3)
-    getgenv().PlayerESPData[arg2] = arg3
-    if getgenv()._YBA_refreshPlayerESP then
+    _L._env().PlayerESPData[arg2] = arg3
+    if _L._env()._YBA_refreshPlayerESP then
         local defer_1 = task_27.defer
-        defer_1(getgenv()._YBA_refreshPlayerESP)
+        defer_1(_L._env()._YBA_refreshPlayerESP)
     end
 end
 _L.Toggle_867(_L.v_868, {
@@ -29857,7 +29884,7 @@ _L.v_870 = {}
 _L.v_870.FogColor = game:GetService("Lighting").FogColor
 _L.v_870.FogEnd = game:GetService("Lighting").FogEnd
 _L.v_870.FogStart = game:GetService("Lighting").FogStart
-_L.v_871 = getgenv()
+_L.v_871 = _L._env()
 _L.fn_872 = function()
     pcall(function()
         local res_1 = game:GetService("ReplicatedStorage"):FindFirstChild("Modules")
@@ -29890,7 +29917,7 @@ _L.fn_872 = function()
     end)
 end
 _L.v_873 = "WeatherCfg"
-_L.v_874 = getgenv().WeatherCfg
+_L.v_874 = _L._env().WeatherCfg
 if not _L.v_874 then
     _L.v_874 = {}
     _L.v_874.Enabled = _L.v_65("WEATHER_ENABLED", false)
@@ -29906,7 +29933,7 @@ _L.v_874.Name = "Enable Weather Changer"
 _L.v_874.Default = _L.v_65("WEATHER_ENABLED", false)
 _L.v_874.Callback = function(arg1)
     v_64("WEATHER_ENABLED", arg1)
-    getgenv().WeatherCfg.Enabled = arg1
+    _L._env().WeatherCfg.Enabled = arg1
     if not arg1 then
         _L.fn_872()
     end
@@ -29922,7 +29949,7 @@ _L.v_874.Options = { "Rain", "Snow" }
 _L.v_874.Default = _L.v_65("WEATHER_SELECTED", "None")
 _L.v_874.Callback = function(arg1)
     v_64("WEATHER_SELECTED", arg1)
-    getgenv().WeatherCfg.Selected = arg1
+    _L._env().WeatherCfg.Selected = arg1
     _L.fn_872()
 end
 _L.v_871(_L.v_873, _L.v_874)
@@ -29931,8 +29958,8 @@ _L.v_873 = function()
     while true do
         task_27.wait(1)
         pcall(function()
-            if getgenv().WeatherCfg.Enabled then
-                local Selected_1 = getgenv().WeatherCfg.Selected
+            if _L._env().WeatherCfg.Enabled then
+                local Selected_1 = _L._env().WeatherCfg.Selected
                 local v_2
                 if Selected_1 == "Rain" then
                     local require_3 = require
@@ -29984,7 +30011,7 @@ _L.v_873 = function()
                             v_10.Parent = CurrentCamera_8
                             local pairs_11 = pairs
                             local r_12, r_13, r_14 = pairs_11(res_9:GetChildren())
-                            for k_15, v_16 in r_12 do
+                            for k_15, v_16 in r_12, r_13, r_14 do
                                 if v_16:IsA("ParticleEmitter") then
                                     local res_17 = v_16:Clone()
                                     res_17.Parent = v_10
@@ -29998,7 +30025,7 @@ _L.v_873 = function()
                         v_10.CFrame = CFrame_18
                         CFrame_18 = pairs
                         local r_19, r_20, r_21 = CFrame_18(v_10:GetChildren())
-                        for k_22, v_23 in r_19 do
+                        for k_22, v_23 in r_19, r_20, r_21 do
                             if v_23:IsA("ParticleEmitter") then
                                 v_23.Enabled = true
                             end
@@ -30085,20 +30112,20 @@ _L.fn_876 = function()
     end
     _L.tbl_875.AssetsReady = true
     _L.tbl_875.CachedAssets = {}
-    if not writefile or not getcustomasset then
+    if type(writefile) ~= "function" or type(getcustomasset) ~= "function" then
         return false
     end
-    if not isfolder(_L.tbl_875.Folder) then
+    if type(makefolder) == "function" and (type(isfolder) ~= "function" or not isfolder(_L.tbl_875.Folder)) then
         pcall(makefolder, _L.tbl_875.Folder)
     end
     local v_1 = _L.tbl_875.BackupUrls and _L.tbl_875.BackupUrls[_L.tbl_875.Pack] or {}
     local r_2, r_3, r_4 = ipairs(_L.tbl_875.SoundUrls[_L.tbl_875.Pack] or {})
-    for k_5, v_6 in r_2 do
+    for k_5, v_6 in r_2, r_3, r_4 do
         local v_7 = _L.tbl_875.Folder .. "/snd_" .. k_5 .. ".mp3"
-        if not isfile(v_7) then
-            local r_8, r_9 = pcall(game.HttpGet, game, v_6)
+        if type(isfile) ~= "function" or not isfile(v_7) then
+            local r_8, r_9 = pcall(_L._httpGet, v_6)
             if (not r_8 or not r_9 or #r_9 == 0) and v_1[k_5] then
-                local r_10, r_11 = pcall(game.HttpGet, game, v_1[k_5])
+                local r_10, r_11 = pcall(_L._httpGet, v_1[k_5])
                 r_9 = r_11
                 r_8 = r_10
             end
@@ -30106,7 +30133,7 @@ _L.fn_876 = function()
                 pcall(writefile, v_7, r_9)
             end
         end
-        if isfile(v_7) then
+        if type(isfile) == "function" and isfile(v_7) then
             local r_12, r_13 = pcall(getcustomasset, v_7)
             if r_12 and r_13 then
                 _L.tbl_875.CachedAssets[k_5] = r_13
@@ -30163,7 +30190,7 @@ _L.fn_879 = function()
 end
 _L.fn_880 = function()
     local r_1, r_2, r_3 = ipairs(_L.tbl_875.Connections)
-    for k_4, v_5 in r_1 do
+    for k_4, v_5 in r_1, r_2, r_3 do
         if v_5 and typeof(v_5) == "RBXScriptConnection" then
             pcall(function()
                 v_5:Disconnect()
@@ -30218,10 +30245,10 @@ _L.fn_882 = function()
     insert_2(Queue_3, _L.tbl_875.CurrentGen)
 end
 _L.v_874 = function()
-    if getgenv().FinisherSystemHooked then
+    if _L._env().FinisherSystemHooked then
         return
     end
-    getgenv().FinisherSystemHooked = true
+    _L._env().FinisherSystemHooked = true
     local res_1 = game:GetService("ReplicatedStorage")
     local LocalPlayer_2 = game:GetService("Players").LocalPlayer
     local pairs_3 = pairs
@@ -30232,7 +30259,7 @@ _L.v_874 = function()
             local pairs_1 = pairs
             local r_2, r_3, r_4 = pairs_1(game:GetDescendants())
             local tbl_5 = {}
-            for k_6, v_7 in r_2 do
+            for k_6, v_7 in r_2, r_3, r_4 do
                 table.insert(tbl_5, v_7)
             end
             return tbl_5
@@ -30242,16 +30269,16 @@ _L.v_874 = function()
         if not arg1 or not arg1:IsA("RemoteEvent") then
             return
         end
-        if not getgenv().HookedRemotes then
-            local v_1 = getgenv()
+        if not _L._env().HookedRemotes then
+            local v_1 = _L._env()
             v_1.HookedRemotes = setmetatable({}, { __mode = "k" })
         end
-        if getgenv().HookedRemotes[arg1] then
+        if _L._env().HookedRemotes[arg1] then
             return
         end
-        getgenv().HookedRemotes[arg1] = true
+        _L._env().HookedRemotes[arg1] = true
         arg1.OnClientEvent:Connect(function(arg1, arg2)
-            if not getgenv().CustomFinisherEnabled and not _L.tbl_875.Enabled then
+            if not _L._env().CustomFinisherEnabled and not _L.tbl_875.Enabled then
                 return
             end
             pcall(function()
@@ -30260,7 +30287,7 @@ _L.v_874 = function()
                     if _L.tbl_875.Enabled then
                         task_27.spawn(_L.fn_882)
                     end
-                    if getgenv().CustomFinisherEnabled then
+                    if _L._env().CustomFinisherEnabled then
                         local v_3 = _L.v_873 or _L.v_65("PSelectFinisher", "Shiza")
                         if v_3 ~= "None" and v_3 ~= "" then
                             local v_4 = res_1:FindFirstChild("Modules") and res_1.Modules:FindFirstChild("VFX_Finishers") or res_1:WaitForChild("Modules", 3) and res_1.Modules:WaitForChild("VFX_Finishers", 3)
@@ -30270,34 +30297,36 @@ _L.v_874 = function()
                                     local v_7 = require(res_5)
                                     local v_8 = "Finisher: " .. v_3
                                     if v_7 and v_7[v_8] then
-                                        local v_9 = getgenv()
-                                        local v_10 = getgenv()._YBA_FinEnvPatched
+                                        local v_9 = _L._env()
+                                        local v_10 = _L._env()._YBA_FinEnvPatched
                                         if not v_10 then
                                             v_10 = setmetatable
                                             v_10 = v_10({}, { __mode = "k" })
                                         end
                                         v_9._YBA_FinEnvPatched = v_10
                                         v_9 = v_7[v_8]
-                                        v_10 = getgenv
+                                        v_10 = _L._env
                                         v_10 = v_10()
                                         v_10 = v_10._YBA_FinEnvPatched
                                         v_10 = v_10[v_9]
                                         if not v_10 then
-                                            v_10 = getgenv
+                                            v_10 = _L._env
                                             v_10 = v_10()
                                             v_10 = v_10._YBA_FinEnvPatched
                                             v_10[v_9] = true
                                             v_10 = pcall
                                             v_10(function()
-                                                local require_1 = require
-                                                local setfenv_2 = setfenv
-                                                local v_3 = v_9
-                                                local setmetatable_4 = setmetatable
-                                                setfenv_2(v_3, setmetatable_4({
-                                                    require = function(arg1)
-                                                        return require_1(arg1)
-                                                    end
-                                                }, { __index = getfenv(v_9) }))
+                                                if type(setfenv) == "function" and type(getfenv) == "function" then
+                                                    local require_1 = require
+                                                    local setfenv_2 = setfenv
+                                                    local v_3 = v_9
+                                                    local setmetatable_4 = setmetatable
+                                                    setfenv_2(v_3, setmetatable_4({
+                                                        require = function(arg1)
+                                                            return require_1(arg1)
+                                                        end
+                                                    }, { __index = getfenv(v_9) }))
+                                                end
                                             end)
                                         end
                                         v_10 = task_27
@@ -30316,7 +30345,7 @@ _L.v_874 = function()
             end)
         end)
     end
-    for k_8, v_9 in r_4 do
+    for k_8, v_9 in r_4, r_5, r_6 do
         if v_9:IsA("RemoteEvent") then
             fn_7(v_9)
         end
@@ -30420,7 +30449,7 @@ _L.Dropdown_883(_L.v_884, {
 _L.Dropdown_883 = _L.v_65
 _L.v_884 = "PEnableFinisher"
 _L.Dropdown_883 = _L.Dropdown_883(_L.v_884, false)
-_L.v_884 = getgenv
+_L.v_884 = _L._env
 _L.v_884 = _L.v_884()
 _L.v_884.CustomFinisherEnabled = _L.Dropdown_883
 _L.fn_885 = function(arg1)
@@ -30497,7 +30526,7 @@ _L.v_871:Toggle({
     Name = "Enable Finisher changer",
     Default = _L.Dropdown_883,
     Callback = function(arg1)
-        getgenv().CustomFinisherEnabled = arg1
+        _L._env().CustomFinisherEnabled = arg1
         v_64("PEnableFinisher", arg1)
         if arg1 then
             _L.v_874()
@@ -30598,7 +30627,7 @@ _L.fn_886 = function(arg1, arg2)
             v_1 = ipairs
             v_2 = arg2
             v_1, v_2, v_3 = v_1(v_2)
-            for k_7, v_8 in v_1 do
+            for k_7, v_8 in v_1, v_2, v_3 do
                 if type(v_8) == "string" and v_8 ~= "" and not table.find(arg1, v_8) then
                     table.insert(arg1, v_8)
                 end
@@ -30607,7 +30636,7 @@ _L.fn_886 = function(arg1, arg2)
         v_1 = pairs
         v_2 = arg2
         v_1, v_2, v_3 = v_1(v_2)
-        for k_9, v_10 in v_1 do
+        for k_9, v_10 in v_1, v_2, v_3 do
             if (v_10 == true or v_10 == 1 or v_10 == k_9) and type(k_9) == "string" and k_9 ~= "" and not table.find(arg1, k_9) then
                 table.insert(arg1, k_9)
             end
@@ -30631,7 +30660,7 @@ _L.v_887 = (function()
     local tbl_2 = {}
     if type(v_1) == "table" then
         local r_3, r_4, r_5 = ipairs(v_1)
-        for k_6, v_7 in r_3 do
+        for k_6, v_7 in r_3, r_4, r_5 do
             if type(v_7) == "string" and v_7 ~= "" and not table.find(tbl_2, v_7) then
                 table.insert(tbl_2, v_7)
             end
@@ -30665,7 +30694,7 @@ _L.fn_889 = function()
     local v_2
     if _L.v_887 and 0 < #_L.v_887 then
         local r_3, r_4, r_5 = ipairs(_L.v_887)
-        for k_6, v_7 in r_3 do
+        for k_6, v_7 in r_3, r_4, r_5 do
             if type(v_7) == "string" and v_7 ~= "" and not table.find(tbl_1, v_7) then
                 table.insert(tbl_1, v_7)
             end
@@ -30673,7 +30702,7 @@ _L.fn_889 = function()
     end
     if #tbl_1 == 0 and _L.v_888 and type(_L.v_888.Value) == "table" and 0 < #_L.v_888.Value then
         local r_8, r_9, r_10 = ipairs(_L.v_888.Value)
-        for k_11, v_12 in r_8 do
+        for k_11, v_12 in r_8, r_9, r_10 do
             if type(v_12) == "string" and v_12 ~= "" and not table.find(tbl_1, v_12) then
                 table.insert(tbl_1, v_12)
             end
@@ -30696,7 +30725,7 @@ sellSec:Button({
                 end
                 if YBAItemFarm_1.sellItem then
                     local r_3, r_4, r_5 = ipairs(v_2)
-                    for k_6, v_7 in r_3 do
+                    for k_6, v_7 in r_3, r_4, r_5 do
                         YBAItemFarm_1.sellItem(v_7, false)
                     end
                 end
@@ -30721,7 +30750,7 @@ sellSec:Button({
                 end
                 if YBAItemFarm_1.sellAll then
                     local r_3, r_4, r_5 = ipairs(v_2)
-                    for k_6, v_7 in r_3 do
+                    for k_6, v_7 in r_3, r_4, r_5 do
                         YBAItemFarm_1.sellAll(v_7)
                     end
                 end
@@ -30734,13 +30763,13 @@ sellSec:Button({
 _L.res_890 = _L.v_282.Farming:Section({ Side = "Right", Name = "Auto SBR" })
 _L.res_890:Header({ Text = "Auto Steel Ball Run", AutoLocalize = false })
 _L.tbl_891 = { "paid", "giveaway" }
-_L.v_892 = getgenv()._YBA_KeyGateCheck("Auto Steel Ball Run", _L.tbl_891, true) == true
+_L.v_892 = _L._env()._YBA_KeyGateCheck("Auto Steel Ball Run", _L.tbl_891, true) == true
 _L.v_279.SBRToggle = _L.res_890:Toggle({
     LiveKey = "AutoSBR",
     Name = "Auto Steel Ball Run",
     Default = _L.v_892 and _L.v_65("AutoSBR", false),
     Callback = function(arg1)
-        if arg1 and not getgenv()._YBA_KeyGateCheck("Auto Steel Ball Run", _L.tbl_891) then
+        if arg1 and not _L._env()._YBA_KeyGateCheck("Auto Steel Ball Run", _L.tbl_891) then
             local SBRToggle_2 = _L.v_279.SBRToggle
             if SBRToggle_2 and SBRToggle_2.UpdateState then
                 task_27.defer(function()
@@ -30816,7 +30845,7 @@ _L.fn_899 = function(arg1, arg2)
             v_1 = ipairs
             v_2 = arg2
             v_1, v_2, v_3 = v_1(v_2)
-            for k_7, v_8 in v_1 do
+            for k_7, v_8 in v_1, v_2, v_3 do
                 if type(v_8) == "string" and v_8 ~= "" and not table.find(arg1, v_8) then
                     table.insert(arg1, v_8)
                 end
@@ -30825,7 +30854,7 @@ _L.fn_899 = function(arg1, arg2)
         v_1 = pairs
         v_2 = arg2
         v_1, v_2, v_3 = v_1(v_2)
-        for k_9, v_10 in v_1 do
+        for k_9, v_10 in v_1, v_2, v_3 do
             if (v_10 == true or v_10 == 1 or v_10 == k_9) and type(k_9) == "string" and k_9 ~= "" and not table.find(arg1, k_9) then
                 table.insert(arg1, k_9)
             end
@@ -31167,7 +31196,7 @@ _L.res_890:Dropdown({
     end
 })
 _L.v_279.paidBadge("Auto Steel Ball Run", function()
-    return not getgenv()._YBA_KeyGateCheck("Auto Steel Ball Run", _L.tbl_891, true)
+    return not _L._env()._YBA_KeyGateCheck("Auto Steel Ball Run", _L.tbl_891, true)
 end)
 if not _L.v_892 then
     v_64("AutoSBR", false)
@@ -31240,7 +31269,7 @@ _L.tbl_908.Callback = function(arg1)
 end
 _L.Dropdown_906(_L.v_907, _L.tbl_908)
 _L.Dropdown_906 = nil
-_L.v_907 = getgenv
+_L.v_907 = _L._env
 _L.v_907 = _L.v_907()
 _L.tbl_908 = "_YBA_KeyGateCheck"
 _L.v_907 = _L.v_907[_L.tbl_908]
@@ -31251,7 +31280,7 @@ _L.tbl_908 = _L.res_905:Toggle({
     Name = "Auto Requiem",
     Default = _L.v_907 == true and _L.v_65("SAR", false),
     Callback = function(arg1)
-        if arg1 and not getgenv()._YBA_KeyGateCheck("Auto Requiem", { "paid", "giveaway" }) then
+        if arg1 and not _L._env()._YBA_KeyGateCheck("Auto Requiem", { "paid", "giveaway" }) then
             pcall(function()
                 if _L.Dropdown_906 and _L.Dropdown_906.UpdateState then
                     _L.Dropdown_906:UpdateState(false)
@@ -31272,7 +31301,7 @@ _L.Dropdown_906 = _L.tbl_908
 _L.tbl_908 = "paidBadge"
 _L.tbl_908 = _L.v_279[_L.tbl_908]
 _L.tbl_908("Auto Requiem", function()
-    return not getgenv()._YBA_KeyGateCheck("Auto Requiem", { "paid", "giveaway" }, true)
+    return not _L._env()._YBA_KeyGateCheck("Auto Requiem", { "paid", "giveaway" }, true)
 end)
 if not _L.v_907 then
     if _L.tbl_673 then
@@ -31427,7 +31456,7 @@ _L.fn_911 = function()
     if _L.v_248 and _L.v_248.ScreenGui then
         local ipairs_8 = ipairs
         local r_9, r_10, r_11 = ipairs_8(_L.v_248.ScreenGui:GetDescendants())
-        for k_12, v_13 in r_9 do
+        for k_12, v_13 in r_9, r_10, r_11 do
             if v_13:IsA("TextLabel") and v_13.Text == v_4 then
                 v_6 = v_13
                 break
@@ -31437,11 +31466,11 @@ _L.fn_911 = function()
     if not v_6 then
         local ipairs_14 = ipairs
         local r_15, r_16, r_17 = ipairs_14(v_3:GetChildren())
-        for k_18, v_19 in r_15 do
+        for k_18, v_19 in r_15, r_16, r_17 do
             if v_19:IsA("ScreenGui") then
                 local ipairs_20 = ipairs
                 local r_21, r_22, r_23 = ipairs_20(v_19:GetDescendants())
-                for k_24, v_25 in r_21 do
+                for k_24, v_25 in r_21, r_22, r_23 do
                     if v_25:IsA("TextLabel") and v_25.Text == v_4 then
                         v_6 = v_25
                         break
@@ -31474,7 +31503,7 @@ _L.fn_911 = function()
         end
         local ipairs_5 = ipairs
         local r_6, r_7, r_8 = ipairs_5(arg1:GetDescendants())
-        for k_9, v_10 in r_6 do
+        for k_9, v_10 in r_6, r_7, r_8 do
             if v_10:IsA("Frame") and v_10.Name == "InformationHolder" then
                 return v_10
             end
@@ -31500,7 +31529,7 @@ _L.fn_911 = function()
     v_6:SetAttribute("MenuOffsetY", nil)
     local ipairs_31 = ipairs
     local r_32, r_33, r_34 = ipairs_31(Parent_27:GetChildren())
-    for k_35, v_36 in r_32 do
+    for k_35, v_36 in r_32, r_33, r_34 do
         if v_36:IsA("TextLabel") and v_36.Text == v_5 then
             v_36.Position = UDim2.new(0, 0, 0, 0)
             v_36.AnchorPoint = Vector2.new(0, 0)
@@ -31556,7 +31585,7 @@ _L.fn_911 = function()
         local v_37 = Instance.new("UICorner")
         v_37.CornerRadius = UDim.new(0, 8)
         v_37.Parent = r_34
-        r_34.Image = getgenv()._YBA_resolveMenuHeaderImage and getgenv()._YBA_resolveMenuHeaderImage() or "rbxassetid://87452743189169"
+        r_34.Image = _L._env()._YBA_resolveMenuHeaderImage and _L._env()._YBA_resolveMenuHeaderImage() or "rbxassetid://87452743189169"
         r_34.Parent = v_28
         r_32(r_34)
     end
@@ -31584,10 +31613,10 @@ _L.v_913 = _L.Player_912:Section({ Side = "Right", Name = "Settings" })
 blockBotSettingsSec = _L.v_913
 _L.v_913 = blockBotSettingsSec
 _L.v_913:Header({ Text = "Movement", AutoLocalize = false })
-_L.v_913 = getgenv
+_L.v_913 = _L._env
 _L.v_913 = _L.v_913()
 _L.v_914 = "PlayerMoveCfg"
-_L.v_915 = getgenv().PlayerMoveCfg
+_L.v_915 = _L._env().PlayerMoveCfg
 if not _L.v_915 then
     _L.v_915 = {}
     _L.v_915.Speed = _L.v_65("PMS", false)
@@ -31603,7 +31632,7 @@ if not _L.v_913 then
     _L.v_913 = res_40.Heartbeat
     _L.v_915 = function()
         local Character_1 = v_36.Character
-        local PlayerMoveCfg_2 = getgenv().PlayerMoveCfg
+        local PlayerMoveCfg_2 = _L._env().PlayerMoveCfg
         local v_3 = Character_1 and Character_1:FindFirstChildOfClass("Humanoid")
         local v_4 = Character_1 and Character_1:FindFirstChild("HumanoidRootPart")
         if v_3 then
@@ -31693,7 +31722,7 @@ _L.v_915.LiveKey = "PMS"
 _L.v_915.Name = "Speed Changer"
 _L.v_915.Default = _L.v_65("PMS", false)
 _L.v_915.Callback = function(arg1)
-    getgenv().PlayerMoveCfg.Speed = arg1
+    _L._env().PlayerMoveCfg.Speed = arg1
     v_64("PMS", arg1)
 end
 _L.v_913(_L.v_914, _L.v_915)
@@ -31704,16 +31733,16 @@ _L.v_913 = _L.v_914[_L.v_915]
 _L.v_915 = {}
 _L.v_915.LiveKey = "PWS"
 _L.v_915.Name = "WalkSpeed"
-_L.v_915.Default = tonumber(_L.v_65 and _L.v_65("PWS", getgenv().PlayerMoveCfg.WalkSpeed)) or 35
+_L.v_915.Default = tonumber(_L.v_65 and _L.v_65("PWS", _L._env().PlayerMoveCfg.WalkSpeed)) or 35
 _L.v_915.Minimum = 0
 _L.v_915.Maximum = 200
 _L.v_915.DisplayMethod = "Value"
 _L.v_915.Precision = 0
 _L.v_915.Callback = function(arg1)
-    local PlayerMoveCfg_1 = getgenv().PlayerMoveCfg
+    local PlayerMoveCfg_1 = _L._env().PlayerMoveCfg
     PlayerMoveCfg_1.WalkSpeed = math.max(0, arg1)
     PlayerMoveCfg_1 = v_64
-    PlayerMoveCfg_1("PWS", getgenv().PlayerMoveCfg.WalkSpeed)
+    PlayerMoveCfg_1("PWS", _L._env().PlayerMoveCfg.WalkSpeed)
 end
 _L.v_915.onInputComplete = function(arg1)
     _L.fn_249("Player", "WalkSpeed: " .. arg1)
@@ -31728,7 +31757,7 @@ _L.v_915.LiveKey = "PJP_E"
 _L.v_915.Name = "JumpPower Changer"
 _L.v_915.Default = _L.v_65("PJP_E", false)
 _L.v_915.Callback = function(arg1)
-    getgenv().PlayerMoveCfg.JumpPowerEnabled = arg1
+    _L._env().PlayerMoveCfg.JumpPowerEnabled = arg1
     v_64("PJP_E", arg1)
 end
 _L.v_913(_L.v_914, _L.v_915)
@@ -31739,16 +31768,16 @@ _L.v_913 = _L.v_914[_L.v_915]
 _L.v_915 = {}
 _L.v_915.LiveKey = "PJP"
 _L.v_915.Name = "JumpPower"
-_L.v_915.Default = tonumber(_L.v_65 and _L.v_65("PJP", getgenv().PlayerMoveCfg.JumpPower)) or 50
+_L.v_915.Default = tonumber(_L.v_65 and _L.v_65("PJP", _L._env().PlayerMoveCfg.JumpPower)) or 50
 _L.v_915.Minimum = 0
 _L.v_915.Maximum = 200
 _L.v_915.DisplayMethod = "Value"
 _L.v_915.Precision = 0
 _L.v_915.Callback = function(arg1)
-    local PlayerMoveCfg_1 = getgenv().PlayerMoveCfg
+    local PlayerMoveCfg_1 = _L._env().PlayerMoveCfg
     PlayerMoveCfg_1.JumpPower = math.max(0, arg1)
     PlayerMoveCfg_1 = v_64
-    PlayerMoveCfg_1("PJP", getgenv().PlayerMoveCfg.JumpPower)
+    PlayerMoveCfg_1("PJP", _L._env().PlayerMoveCfg.JumpPower)
 end
 _L.v_915.onInputComplete = function(arg1)
     _L.fn_249("Player", "JumpPower: " .. arg1)
@@ -31763,7 +31792,7 @@ _L.v_915.LiveKey = "PFLY"
 _L.v_915.Name = "Fly"
 _L.v_915.Default = _L.v_65("PFLY", false)
 _L.v_915.Callback = function(arg1)
-    getgenv().PlayerMoveCfg.Fly = arg1
+    _L._env().PlayerMoveCfg.Fly = arg1
     v_64("PFLY", arg1)
 end
 _L.v_913(_L.v_914, _L.v_915)
@@ -31774,16 +31803,16 @@ _L.v_913 = _L.v_914[_L.v_915]
 _L.v_915 = {}
 _L.v_915.LiveKey = "PFS"
 _L.v_915.Name = "Fly Speed"
-_L.v_915.Default = tonumber(_L.v_65 and _L.v_65("PFS", getgenv().PlayerMoveCfg.FlySpeed)) or 75
+_L.v_915.Default = tonumber(_L.v_65 and _L.v_65("PFS", _L._env().PlayerMoveCfg.FlySpeed)) or 75
 _L.v_915.Minimum = 0
 _L.v_915.Maximum = 300
 _L.v_915.DisplayMethod = "Value"
 _L.v_915.Precision = 0
 _L.v_915.Callback = function(arg1)
-    local PlayerMoveCfg_1 = getgenv().PlayerMoveCfg
+    local PlayerMoveCfg_1 = _L._env().PlayerMoveCfg
     PlayerMoveCfg_1.FlySpeed = math.max(0, arg1)
     PlayerMoveCfg_1 = v_64
-    PlayerMoveCfg_1("PFS", getgenv().PlayerMoveCfg.FlySpeed)
+    PlayerMoveCfg_1("PFS", _L._env().PlayerMoveCfg.FlySpeed)
 end
 _L.v_915.onInputComplete = function(arg1)
     _L.fn_249("Player", "Fly Speed: " .. arg1)
@@ -31935,7 +31964,7 @@ _L.fn_923 = function(arg1)
     if _L.fn_921() then
         local pairs_1 = pairs
         local r_2, r_3, r_4 = pairs_1(workspace:GetChildren())
-        for k_5, v_6 in r_2 do
+        for k_5, v_6 in r_2, r_3, r_4 do
             if (v_6:IsA("MeshPart") or v_6:IsA("BasePart")) and v_6.Name == "Money" then
                 _L.fn_922(v_6, arg1 or 0.1)
             end
@@ -32001,10 +32030,10 @@ if _L.Toggle_924 and not _L.v_209 then
         _L.fn_926(true)
     end)
 end
-_L.Toggle_924 = getgenv
+_L.Toggle_924 = _L._env
 _L.Toggle_924 = _L.Toggle_924()
 _L.v_925 = "PlayerSprintCfg"
-_L.v_927 = getgenv().PlayerSprintCfg
+_L.v_927 = _L._env().PlayerSprintCfg
 if not _L.v_927 then
     _L.v_927 = {}
     _L.v_927.AutoSprint = _L.v_65("PAS", false)
@@ -32030,7 +32059,7 @@ _L.fn_928 = function()
     return v_3
 end
 _L.fn_929 = function()
-    local PlayerSprintCfg_2 = getgenv().PlayerSprintCfg
+    local PlayerSprintCfg_2 = _L._env().PlayerSprintCfg
     if not PlayerSprintCfg_2 or not PlayerSprintCfg_2.AutoSprint then
         return
     end
@@ -32110,7 +32139,7 @@ _L.fn_930 = function(arg1)
     end)
 end
 _L.fn_931 = function()
-    local PlayerSprintCfg_1 = getgenv().PlayerSprintCfg
+    local PlayerSprintCfg_1 = _L._env().PlayerSprintCfg
     if _L.Toggle_924 then
         pcall(function()
             _L.Toggle_924:Disconnect()
@@ -32133,13 +32162,13 @@ _L.fn_931 = function()
     end
 end
 _L.fn_931()
-if getgenv()._YBA_AutoSprintCharConnObj then
+if _L._env()._YBA_AutoSprintCharConnObj then
     pcall(function()
-        getgenv()._YBA_AutoSprintCharConnObj:Disconnect()
+        _L._env()._YBA_AutoSprintCharConnObj:Disconnect()
     end)
 end
 pcall(function()
-    local v_1 = getgenv()
+    local v_1 = _L._env()
     v_1._YBA_AutoSprintCharConnObj = v_36.CharacterAdded:Connect(function(arg1)
         local v_1 = _L.v_927
         v_1.charAt = tick()
@@ -32147,7 +32176,7 @@ pcall(function()
         v_1 = v_1.spawn
         v_1(function()
             arg1:WaitForChild("RemoteFunction", 10)
-            if getgenv().PlayerSprintCfg.AutoSprint then
+            if _L._env().PlayerSprintCfg.AutoSprint then
                 _L.v_927.busy = false
                 _L.fn_930(arg1)
                 task_27.wait(1.6)
@@ -32156,11 +32185,11 @@ pcall(function()
         end)
     end)
 end)
-if getgenv()._YBA_WalkSpeedWatchConn then
+if _L._env()._YBA_WalkSpeedWatchConn then
     pcall(function()
-        getgenv()._YBA_WalkSpeedWatchConn:Disconnect()
+        _L._env()._YBA_WalkSpeedWatchConn:Disconnect()
     end)
-    getgenv()._YBA_WalkSpeedWatchConn = nil
+    _L._env()._YBA_WalkSpeedWatchConn = nil
 end
 _L.Toggle_932 = _L.v_913.Toggle
 _L.v_933 = _L.v_913
@@ -32169,7 +32198,7 @@ _L.Toggle_932(_L.v_933, {
     Name = "Auto Sprint",
     Default = _L.v_65("PAS", false),
     Callback = function(arg1)
-        getgenv().PlayerSprintCfg.AutoSprint = arg1
+        _L._env().PlayerSprintCfg.AutoSprint = arg1
         v_64("PAS", arg1)
         _L.fn_931()
         _L.fn_249("Player", arg1 and "Auto Sprint: ON" or "Auto Sprint: OFF")
@@ -32218,14 +32247,14 @@ _L.fn_935 = function(arg1, arg2)
     if arg1 then
         local ipairs_2 = ipairs
         local r_3, r_4, r_5 = ipairs_2(arg1:GetPlayingAnimationTracks())
-        for k_6, v_7 in r_3 do
+        for k_6, v_7 in r_3, r_4, r_5 do
             _L.fn_934(v_7)
         end
     end
     if arg2 then
         local ipairs_8 = ipairs
         local r_9, r_10, r_11 = ipairs_8(arg2:GetPlayingAnimationTracks())
-        for k_12, v_13 in r_9 do
+        for k_12, v_13 in r_9, r_10, r_11 do
             _L.fn_934(v_13)
         end
     end
@@ -32253,7 +32282,7 @@ _L.fn_937 = function(arg1)
     local ipairs_3 = ipairs
     local r_4, r_5, r_6 = ipairs_3(arg1:GetDescendants())
     local tbl_7 = {}
-    for k_8, v_9 in r_4 do
+    for k_8, v_9 in r_4, r_5, r_6 do
         if v_9:IsA("BasePart") and v_9 ~= v_1 and v_9.Transparency < 1 then
             local r_10, r_11 = pcall(function()
                 return v_9:Clone()
@@ -32261,7 +32290,7 @@ _L.fn_937 = function(arg1)
             if r_10 and r_11 then
                 local ipairs_12 = ipairs
                 local r_13, r_14, r_15 = ipairs_12(r_11:GetChildren())
-                for k_16, v_17 in r_13 do
+                for k_16, v_17 in r_13, r_14, r_15 do
                     if not v_17:IsA("DataModelMesh") then
                         v_17:Destroy()
                     end
@@ -32341,7 +32370,7 @@ _L.fn_937 = function(arg1)
         end
         local CFrame_1 = v_1.CFrame
         local r_2, r_3, r_4 = ipairs(tbl_7)
-        for k_5, v_6 in r_2 do
+        for k_5, v_6 in r_2, r_3, r_4 do
             v_6[1].CFrame = CFrame_1 * v_6[2]
         end
     end)
@@ -32531,7 +32560,7 @@ _L.fn_944 = function(arg1)
                 res_4.AssemblyAngularVelocity = v_7
                 v_7 = ipairs
                 local r_8, r_9, r_10 = v_7(Character_2:GetDescendants())
-                for k_11, v_12 in r_8 do
+                for k_11, v_12 in r_8, r_9, r_10 do
                     if v_12:IsA("BasePart") then
                         v_12.CanCollide = true
                     end
@@ -32577,7 +32606,7 @@ _L.fn_944 = function(arg1)
                 local ipairs_14 = ipairs
                 local r_15, r_16, r_17 = ipairs_14(Character_2:GetDescendants())
                 local tbl_18 = {}
-                for k_19, v_20 in r_15 do
+                for k_19, v_20 in r_15, r_16, r_17 do
                     if v_20:IsA("BasePart") then
                         tbl_18[#tbl_18 + 1] = v_20
                     end
@@ -32688,7 +32717,7 @@ _L.fn_944 = function(arg1)
             if not yba_collHasOwner(Character_2) and not yba_collApplyPristine(Character_2) then
                 local ipairs_5 = ipairs
                 local r_6, r_7, r_8 = ipairs_5(Character_2:GetDescendants())
-                for k_9, v_10 in r_6 do
+                for k_9, v_10 in r_6, r_7, r_8 do
                     if v_10:IsA("BasePart") then
                         v_10.CanCollide = v_10.Name == "HumanoidRootPart" or v_10.Name == "Head" or v_10.Name == "Torso" or v_10.Name == "UpperTorso" or v_10.Name == "LowerTorso"
                     end
@@ -32764,7 +32793,7 @@ _L.fn_948 = function(arg1)
         end
     end)
     _L.v_945 = res_1:GetPropertyChangedSignal("Jump"):Connect(function()
-        local PlayerMoveCfg_2 = getgenv().PlayerMoveCfg
+        local PlayerMoveCfg_2 = _L._env().PlayerMoveCfg
         if PlayerMoveCfg_2 and PlayerMoveCfg_2.JumpPowerEnabled and res_1.Jump and not _L.v_947 then
             local res_4 = res_1:GetState()
             if res_1.FloorMaterial ~= Enum.Material.Air or res_4 == Enum.HumanoidStateType.Running or res_4 == Enum.HumanoidStateType.RunningNoPhysics or res_4 == Enum.HumanoidStateType.Landed or res_4 == Enum.HumanoidStateType.Jumping then
@@ -32806,7 +32835,7 @@ _L.fn_951 = function()
     local ipairs_1 = ipairs
     local r_2, r_3, r_4 = ipairs_1(res_34:GetPlayers())
     local tbl_5 = {}
-    for k_6, v_7 in r_2 do
+    for k_6, v_7 in r_2, r_3, r_4 do
         if v_7 ~= v_36 then
             table.insert(tbl_5, v_7.Name)
         end
@@ -32871,7 +32900,7 @@ _L.res_950:Button({
         pvpTargetName = ""
         if _L.v_954 then
             local r_1, r_2, r_3 = ipairs({ "UpdateSelection", "SetValue", "Set" })
-            for k_4, v_5 in r_1 do
+            for k_4, v_5 in r_1, r_2, r_3 do
                 if type(_L.v_954[v_5]) == "function" then
                     if pcall(function()
                         _L.v_954[v_5](_L.v_954, "")
@@ -32935,9 +32964,9 @@ _L.res_950:Slider({
 })
 _L.v_953 = _L.PvP_949:Section({ Side = "Right", Name = "Stand Pilot" })
 _L.v_953:Header({ Text = "Stand Pilot", AutoLocalize = false })
-getgenv().standPilotActive = false
-getgenv().pilotSpeed = 50
-_L.v_955 = getgenv()
+_L._env().standPilotActive = false
+_L._env().pilotSpeed = 50
+_L.v_955 = _L._env()
 _L.tbl_956 = { Speed = _L.v_65 and _L.v_65("PilotSpeed", 50) or 50 }
 _L.tbl_956.SpeedChangerEnabled = _L.v_65("PSC", false)
 _L.tbl_956.IsActive = false
@@ -32945,14 +32974,14 @@ _L.v_955.PilotConfig = _L.tbl_956
 _L.v_955 = {}
 _L.v_957 = nil
 _L.tbl_956 = function()
-    if not getgenv().PilotConfig.IsActive then
+    if not _L._env().PilotConfig.IsActive then
         return
     end
     pcall(function()
         if _L.v_957 then
             local pairs_1 = pairs
             local r_2, r_3, r_4 = pairs_1(_L.v_957:GetPlayingAnimationTracks())
-            for k_5, v_6 in r_2 do
+            for k_5, v_6 in r_2, r_3, r_4 do
                 v_6:Stop(0.1)
             end
             r_2 = _L.v_957
@@ -32960,7 +32989,7 @@ _L.tbl_956 = function()
         end
     end)
     local r_1, r_2, r_3 = pairs(_L.v_955)
-    for k_4, v_5 in r_1 do
+    for k_4, v_5 in r_1, r_2, r_3 do
         if v_5 and typeof(v_5) == "RBXScriptConnection" then
             v_5:Disconnect()
         end
@@ -32975,7 +33004,7 @@ _L.tbl_956 = function()
         if res_1 then
             local pairs_2 = pairs
             local r_3, r_4, r_5 = pairs_2(res_1:GetChildren())
-            for k_6, v_7 in r_3 do
+            for k_6, v_7 in r_3, r_4, r_5 do
                 if v_7.Name == "Naples' Sewers" then
                     v_7.Parent = workspace.Locations
                 end
@@ -33004,7 +33033,7 @@ _L.tbl_956 = function()
             if not yba_collHasOwner(Character_1) and not yba_collApplyPristine(Character_1) then
                 local pairs_2 = pairs
                 local r_3, r_4, r_5 = pairs_2(Character_1:GetDescendants())
-                for k_6, v_7 in r_3 do
+                for k_6, v_7 in r_3, r_4, r_5 do
                     if v_7:IsA("BasePart") then
                         v_7.CanCollide = true
                     end
@@ -33035,11 +33064,11 @@ _L.tbl_956 = function()
         end
     end
     r_1(r_2)
-    r_1 = getgenv
+    r_1 = _L._env
     r_1 = r_1()
     r_1 = r_1.PilotConfig
     r_1.IsActive = false
-    r_1 = getgenv
+    r_1 = _L._env
     r_1 = r_1()
     r_1.standPilotActive = false
 end
@@ -33064,7 +33093,7 @@ _L.Toggle_958(_L.v_959, {
             _L.fn_249("PvP", "Character not ready!")
             return
         end
-        if getgenv().PilotConfig.IsActive then
+        if _L._env().PilotConfig.IsActive then
             _L.tbl_956()
             _L.fn_249("PvP", "Stand Pilot disabled.")
             return
@@ -33090,18 +33119,18 @@ _L.Toggle_958(_L.v_959, {
             _L.fn_249("PvP", "Stand not properly loaded!")
             return
         end
-        if getgenv().PilotConfig.SpeedChangerEnabled then
+        if _L._env().PilotConfig.SpeedChangerEnabled then
             local v_8 = _L.v_957
-            v_8.WalkSpeed = getgenv().PilotConfig.Speed
+            v_8.WalkSpeed = _L._env().PilotConfig.Speed
         end
-        getgenv().PilotConfig.IsActive = true
-        getgenv().standPilotActive = true
+        _L._env().PilotConfig.IsActive = true
+        _L._env().standPilotActive = true
         local v_9 = Instance.new("Folder", game.ReplicatedStorage)
         v_9.Name = "TempStoragePilot"
         pcall(function()
             local pairs_1 = pairs
             local r_2, r_3, r_4 = pairs_1(workspace.Locations:GetChildren())
-            for k_5, v_6 in r_2 do
+            for k_5, v_6 in r_2, r_3, r_4 do
                 if v_6.Name == "Naples' Sewers" then
                     v_6.Parent = v_9
                 end
@@ -33123,7 +33152,7 @@ _L.Toggle_958(_L.v_959, {
         yba_collAcquire(Character_1, "pilot")
         local pairs_11 = pairs
         local r_12, r_13, r_14 = pairs_11(Character_1:GetDescendants())
-        for k_15, v_16 in r_12 do
+        for k_15, v_16 in r_12, r_13, r_14 do
             if v_16:IsA("BasePart") then
                 v_16.CanCollide = false
             end
@@ -33211,15 +33240,15 @@ _L.Toggle_958(_L.v_959, {
                 end
                 local ipairs_3 = ipairs
                 local r_4, r_5, r_6 = ipairs_3(_L.v_957:GetPlayingAnimationTracks())
-                for k_7, v_8 in r_4 do
+                for k_7, v_8 in r_4, r_5, r_6 do
                     if not r_13[v_8] and v_8.Priority.Value <= Enum.AnimationPriority.Movement.Value then
                         v_8:Stop(0.1)
                     end
                 end
             end)
-            if getgenv().PilotConfig.SpeedChangerEnabled then
+            if _L._env().PilotConfig.SpeedChangerEnabled then
                 local v_3 = _L.v_957
-                v_3.WalkSpeed = getgenv().PilotConfig.Speed
+                v_3.WalkSpeed = _L._env().PilotConfig.Speed
             else
                 pcall(function()
                     _L.v_957.WalkSpeed = res_3.WalkSpeed
@@ -33286,7 +33315,7 @@ _L.Toggle_958(_L.v_959, {
         v_18 = function()
             local pairs_1 = pairs
             local r_2, r_3, r_4 = pairs_1(StandMorph_6.Parent:GetDescendants())
-            for k_5, v_6 in r_2 do
+            for k_5, v_6 in r_2, r_3, r_4 do
                 if v_6:IsA("BasePart") or v_6:IsA("UnionOperation") then
                     game:GetService("PhysicsService"):SetPartCollisionGroup(v_6, "Players")
                 end
@@ -33306,10 +33335,10 @@ _L.Toggle_958(_L.v_959, {
     Default = _L.v_65("PSC", false),
     Callback = function(arg1)
         v_64("PSC", arg1)
-        getgenv().PilotConfig.SpeedChangerEnabled = arg1
+        _L._env().PilotConfig.SpeedChangerEnabled = arg1
         if arg1 and _L.v_957 then
             local v_1 = _L.v_957
-            v_1.WalkSpeed = getgenv().PilotConfig.Speed
+            v_1.WalkSpeed = _L._env().PilotConfig.Speed
             v_1 = _L.fn_249
             v_1("PvP", "Speed changer " .. (arg1 and "enabled" or "disabled"))
         end
@@ -33320,15 +33349,15 @@ _L.v_959 = _L.v_953
 _L.Toggle_958(_L.v_959, {
     LiveKey = "PilotSpeed",
     Name = "Pilot Speed",
-    Default = tonumber(_L.v_65 and _L.v_65("PilotSpeed", getgenv().PilotConfig.Speed)) or 50,
+    Default = tonumber(_L.v_65 and _L.v_65("PilotSpeed", _L._env().PilotConfig.Speed)) or 50,
     Minimum = 0,
     Maximum = 200,
     DisplayMethod = "Value",
     Precision = 0,
     Callback = function(arg1)
-        getgenv().PilotConfig.Speed = arg1
+        _L._env().PilotConfig.Speed = arg1
         v_64("PilotSpeed", arg1)
-        if getgenv().PilotConfig.SpeedChangerEnabled and _L.v_957 and _L.v_957.Parent then
+        if _L._env().PilotConfig.SpeedChangerEnabled and _L.v_957 and _L.v_957.Parent then
             _L.v_957.WalkSpeed = arg1
         end
     end,
@@ -33345,10 +33374,10 @@ _L.Toggle_958(_L.v_959, {
     Default = _L.v_65("IPR", false),
     Callback = function(arg1)
         v_64("IPR", arg1)
-        getgenv().infPilotRangeEnabled = arg1
+        _L._env().infPilotRangeEnabled = arg1
         if arg1 then
             _L.fn_249("PvP", "Infinite Pilot Range enabled.")
-            local v_1 = getgenv()
+            local v_1 = _L._env()
             v_1.infPilotRangeConnection = res_40.Heartbeat:Connect(function()
                 pcall(function()
                     if v_36.Character and v_36.Character:FindFirstChild("StandMorph") then
@@ -33361,9 +33390,9 @@ _L.Toggle_958(_L.v_959, {
             end)
         else
             _L.fn_249("PvP", "Infinite Pilot Range disabled.")
-            if getgenv().infPilotRangeConnection then
-                getgenv().infPilotRangeConnection:Disconnect()
-                getgenv().infPilotRangeConnection = nil
+            if _L._env().infPilotRangeConnection then
+                _L._env().infPilotRangeConnection:Disconnect()
+                _L._env().infPilotRangeConnection = nil
             end
         end
     end
@@ -33371,13 +33400,13 @@ _L.Toggle_958(_L.v_959, {
 _L.Toggle_958 = "CharacterAdded"
 _L.Toggle_958 = v_36[_L.Toggle_958]
 _L.Toggle_958:Connect(function()
-    if getgenv().PilotConfig.IsActive then
+    if _L._env().PilotConfig.IsActive then
         _L.tbl_956()
         _L.fn_249("PvP", "Stand Pilot auto-disabled (character respawned).")
     end
-    if getgenv().infPilotRangeConnection then
-        getgenv().infPilotRangeConnection:Disconnect()
-        getgenv().infPilotRangeConnection = nil
+    if _L._env().infPilotRangeConnection then
+        _L._env().infPilotRangeConnection:Disconnect()
+        _L._env().infPilotRangeConnection = nil
     end
 end)
 _L.v_953:Button({
@@ -33406,7 +33435,7 @@ end
 _L.fn_964 = function()
     local r_1, r_2, r_3 = pairs(_L.tbl_962)
     local tbl_4 = {}
-    for k_5, v_6 in r_1 do
+    for k_5, v_6 in r_1, r_2, r_3 do
         table.insert(tbl_4, k_5)
     end
     r_1 = #tbl_4
@@ -33444,13 +33473,13 @@ _L.Toggle_958:Toggle({
                 local v_1 = next(_L.tbl_962) ~= nil
                 local ipairs_2 = ipairs
                 local r_3, r_4, r_5 = ipairs_2(res_34:GetPlayers())
-                for k_6, v_7 in r_3 do
+                for k_6, v_7 in r_3, r_4, r_5 do
                     if v_7 ~= v_36 and (not v_1 or _L.tbl_962[v_7.Name]) then
                         local v_8 = v_7.Character or workspace:FindFirstChild("Living") and workspace.Living:FindFirstChild(v_7.Name)
                         if v_8 then
                             local ipairs_9 = ipairs
                             local r_10, r_11, r_12 = ipairs_9(v_8:GetChildren())
-                            for k_13, v_14 in r_10 do
+                            for k_13, v_14 in r_10, r_11, r_12 do
                                 if v_14:IsA("BasePart") then
                                     v_14.CanCollide = false
                                 end
@@ -33478,7 +33507,7 @@ _L.Toggle_958:Toggle({
                 local v_5 = next(_L.tbl_962) ~= nil
                 local ipairs_6 = ipairs
                 local r_7, r_8, r_9 = ipairs_6(res_34:GetPlayers())
-                for k_10, v_11 in r_7 do
+                for k_10, v_11 in r_7, r_8, r_9 do
                     if v_11 ~= v_36 and (not v_5 or _L.tbl_962[v_11.Name]) then
                         local v_12 = v_11.Character or workspace:FindFirstChild("Living") and workspace.Living:FindFirstChild(v_11.Name)
                         local v_14 = v_12 and (v_12:FindFirstChild("HumanoidRootPart") or v_12:FindFirstChild("Torso") or v_12:FindFirstChild("UpperTorso"))
@@ -33501,7 +33530,7 @@ _L.fn_966 = function()
     local ipairs_1 = ipairs
     local r_2, r_3, r_4 = ipairs_1(res_34:GetPlayers())
     local tbl_5 = {}
-    for k_6, v_7 in r_2 do
+    for k_6, v_7 in r_2, r_3, r_4 do
         if v_7 ~= v_36 then
             table.insert(tbl_5, v_7.Name)
         end
@@ -33529,14 +33558,14 @@ _L.Dropdown_967 = _L.Dropdown_967(_L.v_968, {
         if type(arg1) == "table" then
             if arg1[1] ~= nil then
                 local r_1, r_2, r_3 = ipairs(arg1)
-                for k_4, v_5 in r_1 do
+                for k_4, v_5 in r_1, r_2, r_3 do
                     if type(v_5) == "string" and v_5 ~= "" then
                         _L.tbl_962[v_5] = true
                     end
                 end
             else
                 local r_6, r_7, r_8 = pairs(arg1)
-                for k_9, v_10 in r_6 do
+                for k_9, v_10 in r_6, r_7, r_8 do
                     if v_10 == true and type(k_9) == "string" and k_9 ~= "" then
                         _L.tbl_962[k_9] = true
                     end
@@ -33608,7 +33637,7 @@ _L.Dropdown_972(_L.v_973, {
     Callback = function(arg1)
         local res_1 = tostring(arg1 or ""):gsub("^%s+", ""):gsub("%s+$", "")
         _L.v_251.Url = res_1
-        getgenv().webhook = res_1
+        _L._env().webhook = res_1
         v_64("WH_Url", res_1)
     end
 })
@@ -33652,7 +33681,7 @@ _L.Dropdown_972(_L.v_973, {
 _L.res_971:Button({
     Name = "Test Webhook",
     Callback = function()
-        local v_2 = _L.v_251.Url and _L.v_251.Url ~= "" and _L.v_251.Url or getgenv and getgenv().webhook
+        local v_2 = _L.v_251.Url and _L.v_251.Url ~= "" and _L.v_251.Url or _L._env().webhook
         if not v_2 or v_2 == "" or not tostring(v_2):find("^https?://") then
             _L.fn_249("Webhooks", "Please enter a valid Webhook URL first.")
             return
@@ -33774,8 +33803,8 @@ _L.v_974.Callback = function(arg1)
     v_64("AE", arg1)
     if arg1 then
         _L.v_210()
-    elseif getgenv then
-        getgenv().RAILHUB_AUTOEXEC = nil
+    else
+        _L._env().RAILHUB_AUTOEXEC = nil
     end
 end
 _L.Dropdown_972(_L.v_973, _L.v_974)
@@ -33806,7 +33835,7 @@ _L.v_973(_L.v_974, {
     Options = { "Skip", "Click" },
     Default = (function()
         local v_2 = _L.v_65 and _L.v_65("AutoPlayMethod")
-        return v_2 == "Skip" and v_2 == "Click" and "Click" or v_2 ~= "Skip" and (v_2 == "Click" and v_2 == "Click" and "Click" or v_2 ~= "Click" and v_2 == "Click" and "Click") or "Skip"
+        return v_2 == "Click" and "Click" or "Skip"
     end)(),
     Callback = function(arg1)
         tbl_61.AutoPlayMethod = arg1 == "Click" and "Click" or "Skip"
@@ -33844,17 +33873,17 @@ _L.tonumber_975 = function(arg1)
     local tonumber_1 = tonumber
     tonumber_1 = tonumber_1(string.format("%.1f", arg1))
     v_64("MenuScale", tonumber_1)
-    if not getgenv()._MenuScaleDebounce then
-        getgenv()._MenuScaleDebounce = 0
+    if not _L._env()._MenuScaleDebounce then
+        _L._env()._MenuScaleDebounce = 0
     end
-    local v_2 = getgenv()
-    v_2._MenuScaleDebounce = getgenv()._MenuScaleDebounce + 1
-    v_2 = getgenv
+    local v_2 = _L._env()
+    v_2._MenuScaleDebounce = _L._env()._MenuScaleDebounce + 1
+    v_2 = _L._env
     v_2 = v_2()
     v_2 = v_2._MenuScaleDebounce
     task_27.delay(0.2, function()
         local v_1 = v_2
-        if v_1 == getgenv()._MenuScaleDebounce and v_1 then
+        if v_1 == _L._env()._MenuScaleDebounce and v_1 then
             v_1 = pcall
             v_1(function()
                 if type(_L.v_248.SetScale) == "function" then
@@ -33969,8 +33998,8 @@ _L.tbl_978[_L.tonumber_975] = _L.format_976
 _L.tonumber_975 = "Callback"
 _L.format_976 = function(arg1)
     v_64("FarmScreen", arg1)
-    if getgenv()._YBA_FarmScreenSet then
-        getgenv()._YBA_FarmScreenSet(arg1)
+    if _L._env()._YBA_FarmScreenSet then
+        _L._env()._YBA_FarmScreenSet(arg1)
     end
     _L.fn_249("Settings", arg1 and "Farm Screen on: shows while an item farm or prestige farm runs" or "Farm Screen off")
 end
@@ -33996,7 +34025,7 @@ _L.tonumber_975 = function(arg1)
         _L.fn_249("Settings", "This executor has no setfpscap: the FPS limit is not available")
         return
     end
-    local _YBA_ApplyFPSLimit_1 = getgenv()._YBA_ApplyFPSLimit
+    local _YBA_ApplyFPSLimit_1 = _L._env()._YBA_ApplyFPSLimit
     if _YBA_ApplyFPSLimit_1 then
         _YBA_ApplyFPSLimit_1()
     end
@@ -34044,7 +34073,7 @@ _L.tonumber_975 = function(arg1)
     floor_2 = false
     v_1 = v_1("FPSLimitOn", floor_2)
     if v_1 == true then
-        v_1 = getgenv
+        v_1 = _L._env
         v_1 = v_1()
         v_1 = v_1._YBA_ApplyFPSLimit
         if v_1 then
@@ -34094,12 +34123,12 @@ _L.tonumber_975 = _L.v_65 and _L.v_65("StaffAutoKick", true) or true
 _L.tbl_977[_L.tbl_978] = _L.tonumber_975
 _L.tbl_978 = "Callback"
 _L.tonumber_975 = function(arg1)
-    getgenv().StaffDetectorData.autoKick = arg1
+    _L._env().StaffDetectorData.autoKick = arg1
     v_64("StaffAutoKick", arg1)
     if arg1 then
         local ipairs_1 = ipairs
         local r_2, r_3, r_4 = ipairs_1(res_34:GetPlayers())
-        for k_5, v_6 in r_2 do
+        for k_5, v_6 in r_2, r_3, r_4 do
             checkStaffMember(v_6)
         end
     end
@@ -34122,12 +34151,12 @@ _L.tonumber_975 = _L.v_65 and _L.v_65("StaffESP", true) or true
 _L.tbl_977[_L.tbl_978] = _L.tonumber_975
 _L.tbl_978 = "Callback"
 _L.tonumber_975 = function(arg1)
-    getgenv().StaffDetectorData.espEnabled = arg1
+    _L._env().StaffDetectorData.espEnabled = arg1
     v_64("StaffESP", arg1)
     refreshStaffESP()
-    if getgenv()._YBA_refreshPlayerESP then
+    if _L._env()._YBA_refreshPlayerESP then
         local defer_1 = task_27.defer
-        defer_1(getgenv()._YBA_refreshPlayerESP)
+        defer_1(_L._env()._YBA_refreshPlayerESP)
     end
 end
 _L.tbl_977[_L.tbl_978] = _L.tonumber_975
@@ -34256,9 +34285,9 @@ _L.format_976 = "Server Hop"
 _L.tbl_978[_L.tonumber_975] = _L.format_976
 _L.tonumber_975 = "Callback"
 _L.format_976 = function()
-    local v_1 = getgenv()
+    local v_1 = _L._env()
     v_1._YBA_HopManualUntil = tick() + 120
-    v_1 = getgenv
+    v_1 = _L._env
     v_1 = v_1()
     v_1._YBA_UserHopAt = tick()
     v_1 = serverHopToRandom
@@ -34293,12 +34322,12 @@ _L.tbl_977 = function(arg1)
             if type(Value_6) == "table" then
                 if Value_6[1] ~= nil then
                     local r_8, r_9, r_10 = ipairs(Value_6)
-                    for k_11, v_12 in r_8 do
+                    for k_11, v_12 in r_8, r_9, r_10 do
                         tbl_7[#tbl_7 + 1] = v_12
                     end
                 else
                     local r_13, r_14, r_15 = pairs(Value_6)
-                    for k_16, v_17 in r_13 do
+                    for k_16, v_17 in r_13, r_14, r_15 do
                         if v_17 then
                             tbl_7[#tbl_7 + 1] = k_16
                         end
@@ -34352,9 +34381,9 @@ _L.tbl_978 = function(arg1, arg2)
 end
 _L.tonumber_975 = function()
     local pairs_1 = pairs
-    local r_2, r_3, r_4 = pairs_1(getgenv()._YBA_LiveWidgets or {})
+    local r_2, r_3, r_4 = pairs_1(_L._env()._YBA_LiveWidgets or {})
     local tbl_5 = {}
-    for k_6, v_7 in r_2 do
+    for k_6, v_7 in r_2, r_3, r_4 do
         local v_8 = v_7[1]
         if v_8 then
             local r_9, r_10 = pcall(_L.tbl_977, v_8)
@@ -34365,20 +34394,20 @@ _L.tonumber_975 = function()
     end
     return tbl_5
 end
-_L.format_976 = getgenv
+_L.format_976 = _L._env
 _L.format_976 = _L.format_976()
 _L.format_976._YBA_ApplyLiveSettings = function(arg1)
-    local v_1 = getgenv()._YBA_LiveWidgets or {}
+    local v_1 = _L._env()._YBA_LiveWidgets or {}
     local v_2 = 0
     local v_3 = 1
     local v_4 = 2
     local v_5 = 1
     for i_6 = v_3, v_4, v_5 do
         local r_7, r_8, r_9 = pairs(arg1 or {})
-        for k_10, v_11 in r_7 do
+        for k_10, v_11 in r_7, r_8, r_9 do
             if _L.v_974[k_10] == true == (i_6 == 2) then
                 local r_12, r_13, r_14 = ipairs(v_1[k_10] or {})
-                for k_15, v_16 in r_12 do
+                for k_15, v_16 in r_12, r_13, r_14 do
                     local r_17, r_18 = pcall(function()
                         local v_2 = _L.tbl_977(v_16)
                         if v_2 == nil or _L.tbl_978(v_2, v_11) then
@@ -34423,7 +34452,7 @@ _L.format_976._YBA_ApplyLiveSettings = function(arg1)
     return v_2
 end
 _L.format_976 = function(arg1)
-    local _YBA_CopySettings_1 = getgenv()._YBA_CopySettings
+    local _YBA_CopySettings_1 = _L._env()._YBA_CopySettings
     if type(_YBA_CopySettings_1) ~= "function" then
         _L.fn_249("Multi-Window", "Not available in this build")
         return
@@ -34464,7 +34493,7 @@ task_27.defer(function()
 end)
 _L.fn_249("YBA Script", "Script loaded successfully!")
 task_27.delay(1.2, function()
-    local _YBA_BypassNotice_1 = getgenv()._YBA_BypassNotice
+    local _YBA_BypassNotice_1 = _L._env()._YBA_BypassNotice
     if type(_YBA_BypassNotice_1) == "table" then
         _L.fn_249(_YBA_BypassNotice_1[1], _YBA_BypassNotice_1[2])
     end
@@ -34476,13 +34505,13 @@ task_27.spawn(function()
         end))()
     end)
     r_2 = tostring(r_1 and r_2 or "?")
-    if getgenv then
-        getgenv().YBA_ExecutorName = r_2
+    if true then
+        _L._env().YBA_ExecutorName = r_2
     end
     local res_3 = r_2:lower()
     if res_3:find("solara", 1, true) or res_3:find("xeno", 1, true) then
         task_27.wait(2.5)
-        local v_5 = _L.v_248 or getgenv and getgenv().RAILhubWindow
+        local v_5 = _L.v_248 or _L._env().RAILhubWindow
         if v_5 and type(v_5.Notify) == "function" then
             pcall(function()
                 v_5:Notify({
@@ -34502,7 +34531,7 @@ end, function(err)
         pcall(rconsoleprint, "[RAILhub RUNTIME ERROR]\n" .. tb .. "\n")
     end
     pcall(function()
-        if getgenv then getgenv().RAILhub_YBA_Loaded = nil end
+        _L._env().RAILhub_YBA_Loaded = nil
         if _L and _L.v_248 and _L.v_248.ScreenGui then
             _L.v_248.ScreenGui.Enabled = true
         end
