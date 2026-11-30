@@ -11126,7 +11126,7 @@ _L.fn_457 = function()
                 end
                 task_27.wait(0.02)
             end
-        end)
+        end);
         (function()
             _L.fn_196(v_46, v_47)
         end)()
@@ -16701,7 +16701,7 @@ sellInventory = function(arg1, arg2)
         end
     end
 end
-_L.v_556 = false
+_L.v_556 = false;
 (function()
     if _L.v_556 then
         return
