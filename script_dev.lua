@@ -1561,6 +1561,12 @@ _L.fn_102 = function(arg1)
 end
 _L.v_100.itemKey = _L.fn_102
 _L.v_100.loadPrices = function()
+    if type(readfile) ~= "function" then
+        return
+    end
+    if type(isfile) == "function" and not isfile(_L.v_101) then
+        return
+    end
     local r_1, r_2 = pcall(function()
         local JSONDecode_1 = res_39.JSONDecode
         local v_2 = res_39
@@ -2669,18 +2675,8 @@ _L.fn_147 = function()
             v_3 = v_3(v_4)
             tbl_7.e = v_3
             v_5[v_6] = tbl_7
-            while true do
-                v_5 = _L.v_100
-                v_5 = v_5.samples
-                v_5 = #v_5
-                if 120 < v_5 then
-                    v_5 = table
-                    v_5 = v_5.remove
-                    v_6 = _L.v_100
-                    v_6 = v_6.samples
-                    tbl_7 = 1
-                    v_5(v_6, tbl_7)
-                end
+            while 120 < #_L.v_100.samples do
+                table.remove(_L.v_100.samples, 1)
             end
         end
     elseif r_1 then
@@ -4310,7 +4306,7 @@ _L.v_177 = function()
             end
             return true
         end
-        if ((v_57 and v_57.AutoPlay) == nil and tbl_61 and tbl_61.AutoPlay) == false then
+        if (v_57 and v_57.AutoPlay == false) or ((not v_57 or v_57.AutoPlay == nil) and tbl_61 and tbl_61.AutoPlay == false) then
             fn_51("AutoPlay: disabled by user settings")
             return false
         end
@@ -4488,7 +4484,8 @@ task_27.spawn(function()
         if _L._env()._YBA_HasEverLoaded then
             return
         end
-        if (not v_57 or v_57.AutoPlay ~= false) and (not tbl_61 or tbl_61.AutoPlay ~= false) and true or not ((not v_57 or v_57.AutoPlay ~= false) and (not tbl_61 or tbl_61.AutoPlay ~= false)) and (game:IsLoaded() and v_1 <= tick() - v_2 and _L.v_76 and not _L.v_77 or not game:IsLoaded() and true) then
+        local _autoPlayOn = (not v_57 or v_57.AutoPlay ~= false) and (not tbl_61 or tbl_61.AutoPlay ~= false)
+        if (_autoPlayOn or not game:IsLoaded()) and v_1 <= tick() - v_2 and _L.v_76 and not _L.v_77 then
             _L.v_77 = true
             fn_51("Boot watchdog: stuck on loading for " .. v_1 .. "s (window minimized?) - rejoining")
             pcall(function()
@@ -13417,8 +13414,9 @@ _L.fn_470 = function(arg1, arg2)
                     local v_9 = zero_11
                     Lerp_8 = Lerp_8(v_9, v_7 / math.max(v_5 - v_16, 0.004166666666666667), 0.35)
                     zero_11 = Lerp_8
+                else
+                    zero_11 = Vector3.zero
                 end
-                zero_11 = Vector3.zero
             else
                 zero_11 = Vector3.zero
             end
@@ -15796,19 +15794,14 @@ sellItem = function(arg1, arg2, arg3)
                             r_108 = r_108()
                             v_74 = r_108
                             _YBA_ClickMethods_45 = 4
-                            r_108 = os
-                            r_108 = r_108.clock
-                            r_108 = r_108()
-                            while r_109 < 0.5 do
-                                r_109 = fn_48
-                                r_109 = r_109()
-                                if r_109 then
+                            r_108 = os.clock()
+                            while os.clock() - r_108 < 0.5 do
+                                local sold_109 = fn_48()
+                                if sold_109 then
                                     v_76 = true
                                     break
                                 end
-                                r_109 = task_27
-                                r_109 = r_109.wait
-                                r_109(0.03)
+                                task_27.wait(0.03)
                             end
                             if v_76 then
                                 v_78 = true
@@ -15867,29 +15860,22 @@ sellItem = function(arg1, arg2, arg3)
                                 r_136 = r_136()
                                 v_74 = r_136
                                 _YBA_ClickMethods_45 = 3
-                                r_136 = os
-                                r_136 = r_136.clock
-                                r_136 = r_136()
-                                while r_137 < 0.5 do
-                                    r_137 = fn_48
-                                    r_137 = r_137()
-                                    if r_137 then
+                                r_136 = os.clock()
+                                while os.clock() - r_136 < 0.5 do
+                                    local sold_137 = fn_48()
+                                    if sold_137 then
                                         v_76 = true
                                         break
                                     end
-                                    r_137 = task_27
-                                    r_137 = r_137.wait
-                                    r_138 = 0.03
-                                    r_137(r_138)
+                                    task_27.wait(0.03)
                                 end
                                 if v_76 then
                                     v_78 = true
                                     break
                                 end
                                 r_137 = v_81:FindFirstChild("ClickContinue")
-                                if r_137 and r_138 then
-                                    r_138 = fn_32
-                                    r_138(r_137)
+                                if r_137 and r_137.Visible then
+                                    fn_32(r_137)
                                 end
                             end
                         else
@@ -18422,10 +18408,9 @@ farmItemByName = function(arg1, arg2, arg3, arg4)
                     else
                         if v_14 ~= v_3 then
                             v_3 = v_14
-                            r_11 = tick
-                            r_11 = r_11()
+                            r_11 = tick()
                             v_4 = r_11
-                        elseif v_4 and 10 < r_11 then
+                        elseif v_4 and 10 < tick() - v_4 then
                             r_11 = warn
                             r_12 = "[farmItemByName] Stuck on item for 10s, skipping"
                             r_11(r_12)
@@ -20214,16 +20199,9 @@ _L.tbl_611.remember = function(arg1)
                 table.remove(v_1, i_5)
             end
         end
-        v_2 = #v_1
-        v_2 = v_2 + 1
-        v_3 = arg1
-        v_1[v_2] = v_3
-        while v_3 < v_2 do
-            v_2 = table
-            v_2 = v_2.remove
-            v_3 = v_1
-            v_4 = 1
-            v_2(v_3, v_4)
+        v_1[#v_1 + 1] = arg1
+        while (_L.tbl_611.RECENT_MAX or 5) < #v_1 do
+            table.remove(v_1, 1)
         end
         v_2 = writefile
         v_3 = _L.tbl_611
@@ -20547,8 +20525,8 @@ _L.v_619 = function(arg1, arg2)
     return r_28
 end
 _L.fn_620 = function(arg1, arg2)
-    local v_1 = tostring(arg1 or "")
-    if v_1 == "" or type(writefile) ~= "function" then
+    local jobId_1 = tostring(arg1 or "")
+    if jobId_1 == "" or type(writefile) ~= "function" then
         return
     end
     pcall(function()
@@ -20561,7 +20539,7 @@ _L.fn_620 = function(arg1, arg2)
             if type(makefolder) == "function" and type(isfolder) == "function" and not isfolder(_L.v_607) then
                 makefolder(_L.v_607)
             end
-            local res_3 = v_1:gsub("[^%w%-_]", "")
+            local res_3 = jobId_1:gsub("[^%w%-_]", "")
             if res_3 == "" then
                 return
             end
@@ -20600,13 +20578,10 @@ _L.fn_620 = function(arg1, arg2)
                 tbl_8[k_18] = nil
             end
         end
-        r_15 = v_1
-        tbl_8[r_15] = v_2
-        r_15 = writefile
-        r_16 = _L.v_608
-        r_17 = res_39
-        v_10 = tbl_8
-        r_15(r_16, r_17:JSONEncode(v_10))
+        tbl_8[jobId_1] = v_2
+        if type(writefile) == "function" then
+            writefile(_L.v_608, res_39:JSONEncode(tbl_8))
+        end
     end)
 end
 _L.fn_621 = function(arg1)
@@ -20809,11 +20784,8 @@ _L.v_623 = (function()
                 local tbl_3 = { p = arg1 }
                 tbl_3.t = os.time()
                 v_1[v_2] = tbl_3
-                while 40 < v_2 do
-                    v_2 = table
-                    v_2 = v_2.remove
-                    tbl_3 = v_1
-                    v_2(tbl_3, 1)
+                while 40 < #v_1 do
+                    table.remove(v_1, 1)
                 end
                 v_2 = writefile
                 tbl_3 = v_3
@@ -21721,17 +21693,17 @@ stopFarming = function()
                 pcall(function()
                     if _L.fn_171 and _L.fn_171() and not _L.v_205() then
                         local v_1 = v_37 and v_37.Character or v_36 and v_36.Character
-                        local v_2 = v_1 and v_1:FindFirstChild("HumanoidRootPart")
-                        if v_2 then
+                        local hrp_2 = v_1 and v_1:FindFirstChild("HumanoidRootPart")
+                        if hrp_2 then
                             if _L._env()._YBA_directTP then
-                                v_2.CFrame = v_2
+                                hrp_2.CFrame = v_2
                                 if zeroRootVelocity then
-                                    zeroRootVelocity(v_2)
+                                    zeroRootVelocity(hrp_2)
                                 end
                             elseif moveCharacterTo then
                                 moveCharacterTo(v_2)
                             else
-                                v_2.CFrame = v_2
+                                hrp_2.CFrame = v_2
                             end
                         end
                     end
@@ -24953,7 +24925,7 @@ _L.fn_721 = function(arg1)
             v_26 = nil
             v_27 = tick
             v_27 = v_27()
-            while v_28 do
+            while true do
                 v_28 = _L.fn_708
                 v_28 = v_28()
                 if not v_28 then
@@ -24986,11 +24958,9 @@ _L.fn_721 = function(arg1)
                 if v_28 then
                     v_26 = nil
                 elseif not v_26 then
-                    v_28 = tick
-                    v_28 = v_28()
-                    v_26 = v_28
+                    v_26 = tick()
                 end
-                if v_26 and 2 < v_28 then
+                if v_26 and 2 < tick() - v_26 then
                     break
                 end
                 v_28 = _L.fn_717
@@ -27512,20 +27482,22 @@ _L.fn_797 = function()
                     if v_20 or v_22 then
                         local v_24 = false
                         if v_20 then
-                            if not (0 < _L.fn_792("Mysterious Arrow", 1, function()
+                            if 0 < _L.fn_792("Mysterious Arrow", 1, function()
                                 return _L.tbl_673.shinyFarmRunning
-                            end)) then
+                            end) then
+                                v_24 = true
+                            else
                                 v_24 = false
                             end
-                            v_24 = true
                         end
                         if v_22 then
-                            if not (0 < _L.fn_792("Rokakaka", 1, function()
+                            if 0 < _L.fn_792("Rokakaka", 1, function()
                                 return _L.tbl_673.shinyFarmRunning
-                            end)) then
+                            end) then
+                                v_24 = true
+                            else
                                 v_24 = false
                             end
-                            v_24 = true
                         end
                         if not v_24 and (_L.fn_782 and _L.fn_782() or _L.tbl_673 and _L.tbl_673.serverHopNoItems) then
                             _L.fn_789("Required items not found. Hopping server...")
@@ -27998,7 +27970,7 @@ task_27.spawn(function()
                     v_64("UI_Open", v_1)
                 end
             end
-            local v_3 = _L.v_248.Frame or _L.v_248.Base
+            local v_3 = typeof(_L.v_248.Frame) == "Instance" and _L.v_248.Frame or typeof(_L.v_248.Base) == "Instance" and _L.v_248.Base or nil
             if v_3 and v_3.Position then
                 local Position_4 = v_3.Position
                 local concat_5 = table.concat
@@ -28410,10 +28382,11 @@ _L.fn_819 = function()
             v_20 = "Expired"
             v_21 = "Expired"
             v_22 = true
+        else
+            v_20 = _L.fn_818(floor_23)
+            v_21 = "Active (" .. res_19 .. ")"
+            v_22 = false
         end
-        v_20 = _L.fn_818(floor_23)
-        v_21 = "Active (" .. res_19 .. ")"
-        v_22 = false
     else
         local v_24 = 86400
         pcall(function()
@@ -28678,9 +28651,11 @@ task_27.spawn(function()
     v_1 = _L.fn_825
     v_1()
     while v_1 do
-        v_1 = pcall
-        v_2 = _L.fn_825
-        v_1 = v_1(v_2)
+        task_27.wait(1)
+        if type(_L.v_213) == "table" and _L.v_213.Stopped then
+            break
+        end
+        v_1 = pcall(_L.fn_825)
         if not v_1 then
             break
         end
@@ -31447,7 +31422,7 @@ if (_L.v_909 or _L.v_909) and not _L.v_209 then
     end)
 end
 _L.fn_911 = function()
-    local v_2 = _L.v_248 and _L.v_248.Settings
+    local v_2 = _L.v_248 and type(_L.v_248.Settings) == "table" and _L.v_248.Settings or nil
     local v_3 = _L.v_248 and _L.v_248.ScreenGui or gethui and gethui() or game:GetService("CoreGui")
     local v_4 = v_2 and v_2.Title or "RailHub"
     local v_5 = v_2 and v_2.Subtitle or "YBA"
@@ -33106,6 +33081,7 @@ _L.Toggle_958(_L.v_959, {
             local v_5 = 0
             repeat
                 task_27.wait(0.1)
+                v_5 = v_5 + 0.1
             until Character_1:FindFirstChild("StandMorph") or 5 < v_5
             if not Character_1:FindFirstChild("StandMorph") then
                 _L.fn_249("PvP", "Failed to summon stand!")
