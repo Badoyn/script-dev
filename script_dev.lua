@@ -402,7 +402,7 @@ if v_26 then
     }, { __index = v_29 })
     wait_28 = task_27.wait
 end
-wait_28(5)
+wait_28(0.5)
 local res_34 = game:GetService("Players")
 local v_35 = res_34.LocalPlayer or (function()
     local LocalPlayer_1 = res_34.LocalPlayer
@@ -876,12 +876,12 @@ task_27.spawn(function()
         task_27.wait(3)
         pcall(function()
             local v_3 = _L.fn_67(_L.v_69)
-            if not v_3 or v_3.id == nil or id_4 == getgenv()._YBA_LastConfigPushId then
+            if not v_3 or v_3.id == nil or v_3.id == getgenv()._YBA_LastConfigPushId then
                 return
             end
             getgenv()._YBA_LastConfigPushId = v_3.id
             local v_5 = tonumber(v_36 and v_36.UserId) or 0
-            if tonumber(v_3.from) == v_5 or 120 < v_6 then
+            if tonumber(v_3.from) == v_5 or (v_3.ts and 120 < os.time() - (tonumber(v_3.ts) or 0)) then
                 return
             end
             local ipairs_7 = ipairs
@@ -4360,7 +4360,7 @@ _L.v_177 = function()
                 v_6 = 0
                 local res_30 = v_15:FindFirstChild("Progress", true)
                 local r_31, r_32 = (res_30 and res_30:IsA("TextLabel") and res_30.Text or ""):match("(%d+)%s*/%s*(%d+)")
-                local v_34 = r_31 and r_32 and 0 < tonumber(r_32) and tonumber(r_32) <= v_33
+                local v_34 = r_31 and r_32 and 0 < tonumber(r_32) and tonumber(r_32) <= tonumber(r_31)
                 if v_34 and not v_3 then
                     v_3 = true
                     fn_51("AutoPlay: preloader assets ready")
@@ -4388,7 +4388,7 @@ _L.v_177 = function()
                 local v_42 = v_39 and (v_39:FindFirstChild("Main") or v_39:FindFirstChild("MainMenu"))
                 local v_45 = v_41 and v_41:FindFirstChild("Play")
                 local v_46 = v_42 and v_42:FindFirstChild("Play")
-                if v_38 and v_38:IsA("ScreenGui") and v_38.Enabled and v_43 and v_43:IsA("GuiButton") and _L.fn_169(v_43) then
+                if v_38 and v_38:IsA("ScreenGui") and v_38.Enabled and v_45 and v_45:IsA("GuiButton") and _L.fn_169(v_45) then
                     if v_9 ~= "main-game" then
                         v_9 = "main-game"
                         fn_51("AutoPlay: Main Game button ready")
@@ -5423,7 +5423,7 @@ npcApproachBody = function(arg1, arg2, arg3)
     enforceNpcAttackBodyPosition(arg1, arg2)
     return v_2
 end
-if getgenv().RAILhub_YBA_Loaded then
+if getgenv().RAILhub_YBA_Loaded and (getgenv().RAILhubWindow or _G.RAILhubWindow) then
     local v_222 = _L.v_74 and _L.v_74() or v_38
     local v_224 = v_222 and v_222:FindFirstChild("HUD")
     if v_224 and v_224:IsA("ScreenGui") and v_224.Enabled then
@@ -5605,8 +5605,8 @@ if not _L.fn_171 or not _L.fn_171() then
     local v_231 = tick()
     while not _L.fn_171 or not _L.fn_171() do
         task_27.wait(0.5)
-        if 180 < tick() - v_231 then
-            fn_51("Warning: Timed out waiting for main game, forcing UI initialization")
+        if 2 < tick() - v_231 then
+            fn_51("Initializing UI immediately (main game not loaded yet)")
             break
         end
     end
@@ -5860,7 +5860,7 @@ _L.tbl_250.Url = (function()
     if v_2 and v_2 ~= "" then
         return tostring(v_2):gsub("^%s+", ""):gsub("%s+$", "")
     end
-    if getgenv and getgenv().webhook and type_3 == "string" and type_3 ~= "" then
+    if getgenv and getgenv().webhook and type(getgenv().webhook) == "string" and getgenv().webhook ~= "" then
         local tostring_4 = tostring
         tostring_4 = tostring_4(getgenv().webhook)
         tostring_4 = tostring_4:gsub("^%s+", "")
@@ -8177,7 +8177,8 @@ _L.r_342, _L.r_343 = pcall(function()
             return _L.v_337(arg1, arg2)
         end
         if arg2 == "magnitude" then
-            if not checkcaller() and tostring_1 == "ItemSpawn" then
+            local _cs = getcallingscript and getcallingscript()
+            if not checkcaller() and _cs and tostring(_cs) == "ItemSpawn" then
                 return 0
             end
         elseif _L.v_339 and arg2 == "YBA_HOOK_PROBE" then
@@ -13678,7 +13679,7 @@ _L.fn_483 = function(arg1, arg2)
     return r_9
 end
 _L.v_484 = nil
-if type(v_25) == "string" and (10 < #v_25 and not v_478 or not (10 < #v_25) and not v_479) or type(v_25) ~= "string" and not v_480 then
+if type(v_25) ~= "string" or #v_25 <= 10 then
     local r_485, r_486 = pcall(function()
         return readfile("yba/values.json")
     end)
@@ -15293,7 +15294,8 @@ sellItem = function(arg1, arg2, arg3)
                     local v_12 = false
                     for k_13, v_14 in r_9 do
                         local v_17 = v_14:FindFirstChild("TextButton", true) or v_14:IsA("GuiButton") and v_14
-                        if v_17 and v_17.Visible and (v_18 or v_18 == "Option2") then
+                        local v_18 = v_14.Name
+                        if v_17 and v_17.Visible and (v_18 == "Option1" or v_18 == "Option2") then
                             fn_32(v_17)
                             v_12 = true
                             break
@@ -15399,6 +15401,7 @@ sellItem = function(arg1, arg2, arg3)
             end
             return false
         end
+        local _YBA_ClickMethods_45 = getgenv()._YBA_ClickMethods
         if _YBA_ClickMethods_45 ~= nil and not _YBA_ClickMethods_45.firesignal and not _YBA_ClickMethods_45.getconnections and res_8 and (getgenv()._YBA_RemoteSellDisabledUntil or 0) <= v_46 then
             local r_49, r_50 = pcall(function()
                 return _L.v_191()
@@ -15897,7 +15900,7 @@ sellItem = function(arg1, arg2, arg3)
                 break
             end
         end
-        if fn_48() and not v_76 and os.clock() < _L.v_152 or not fn_48() and not v_76 and os.clock() < v_153 then
+        if not v_76 and os.clock() < (_L.v_152 or 0) then
             local v_154 = getgenv()
             v_154._YBA_LastSellTick = tick()
             v_154 = _L.v_181
@@ -17950,10 +17953,7 @@ travelToInstant = function(arg1)
             end)
         end
     end
-    local v_15 = nil
-    if v_6.Parent and not v_13 and v_6:FindFirstChildWhichIsA("ProximityPrompt", true) or not v_6.Parent and not v_14 and v_6:FindFirstChildWhichIsA("ProximityPrompt", true) then
-        v_15 = v_6:FindFirstChildWhichIsA("ProximityPrompt", true)
-    end
+    local v_15 = v_6:FindFirstChildWhichIsA("ProximityPrompt", true)
     if not isItemAvailable(v_7 or v_6) then
         return false
     end
@@ -18495,7 +18495,7 @@ _L.fn_589 = function(arg1, arg2)
     repeat
         task_27.wait()
         res_2.CFrame = r_4
-    until Position_6 <= 40 or not Position_6 or 3 < Position_6
+    until (res_2.Position - r_4.Position).Magnitude <= 40 or not arg2.Parent or 3 < tick() - v_5
     if not arg2.Parent then
         return false
     end
@@ -18505,9 +18505,9 @@ _L.fn_589 = function(arg1, arg2)
     wait_7 = wait_7()
     repeat
         local v_9 = false
-        if isFPPAllowed() and v_8 then
+        if isFPPAllowed() and arg1 then
             local v_10 = os.clock()
-            while v_11 < max_12 and v_11 and v_11 do
+            while os.clock() - v_10 < 0.25 and arg2.Parent and arg2:FindFirstChild("ProximityPrompt") do
                 task_27.wait(0.05)
             end
             if arg2.Parent and arg2:FindFirstChild("ProximityPrompt") then
@@ -18648,7 +18648,7 @@ _L.v_591 = function(arg1, arg2, arg3)
                         tbl_8[r_25] = v_26
                     end
                     local v_28 = maxLimits and (maxLimits[r_25] or _L.v_281 and maxLimits[_L.v_281(r_25)]) or 25
-                    if isAutoSellBlacklisted and isAutoSellBlacklisted(r_25) and v_27 <= v_26 then
+                    if isAutoSellBlacklisted and isAutoSellBlacklisted(r_25) and v_28 <= v_26 then
                         fn_7("at limit (sell blacklist)")
                         break
                     end
@@ -18900,7 +18900,7 @@ _L.v_592 = function(arg1, arg2)
         r_11(r_12)
     end
     local v_20 = arg1 or v_4 and v_4:FindFirstChild("DialogueGui")
-    if v_20 and v_20.Parent and v_20.Enabled and tick() - v_21 < 2 then
+    if v_20 and v_20.Parent and v_20.Enabled then
         if v_4 then
             local res_22 = v_4:FindFirstChild("DialogueGui")
             if res_22 then
@@ -20009,7 +20009,7 @@ _L.fn_610 = function()
                         end
                         table.insert(tbl_1[v_14], r_13)
                     end
-                    if r_13.target and r_13.targetTime and v_4 - r_13.targetTime < _L.v_606 and v_15 ~= tostring(r_13.server) then
+                    if r_13.target and r_13.targetTime and v_4 - r_13.targetTime < _L.v_606 and tostring(game.JobId) ~= tostring(r_13.server) then
                         local v_16 = tostring(r_13.target)
                         if not tbl_1[v_16] then
                             tbl_1[v_16] = {}
@@ -20305,7 +20305,8 @@ _L.fn_617 = function(arg1, arg2)
         v_12 = v_9.data
         v_11, v_12, v_13 = v_11(v_12)
         for k_21, v_22 in v_11 do
-            if v_22 and v_22.id and v_23 ~= tostring(game.JobId) and v_23 and v_23 and v_22.playing <= v_23 and 0 < v_22.playing then
+            local v_23 = v_22 and v_22.id and tostring(v_22.id)
+            if v_22 and v_23 and v_23 ~= tostring(game.JobId) and v_22.playing and v_22.maxPlayers and v_22.playing < v_22.maxPlayers and 0 < v_22.playing then
                 table.insert(tbl_1, v_22)
             end
         end
@@ -20432,7 +20433,7 @@ _L.v_619 = function(arg1, arg2)
     local tbl_19 = {}
     local tbl_20 = {}
     for k_21, v_22 in r_15 do
-        if v_22 and v_22.id and v_23 ~= tostring(game.JobId) then
+        if v_22 and v_22.id and tostring(v_22.id) ~= tostring(game.JobId) then
             local v_24 = v_22.maxPlayers or 16
             local v_25 = math.max(1, v_24 - 2)
             local v_26 = math.max(1, v_24 - 4)
@@ -20596,7 +20597,7 @@ _L.fn_621 = function(arg1)
                 v_10 = v_10.huge
             end
             local v_13 = tonumber(v_2.ts) or math.huge
-            if v_10 < v_13 or v_10 == v_13 and v_14 < tostring(v_2.account or "") then
+            if v_10 < v_13 or v_10 == v_13 and tostring(v_9.account or "") < tostring(v_2.account or "") then
                 local v_15 = fn_51
                 local v_16 = v_1
                 v_15("ServerHop: server claim conflict on " .. v_16 .. " (owner=" .. tostring(v_9.account) .. "), picking another server")
@@ -23184,7 +23185,7 @@ _L.fn_665 = function(arg1)
             local Character_45 = v_36.Character
             local v_48 = Character_45 and Character_45:FindFirstChild("HumanoidRootPart")
             local v_49 = v_20 and (v_20:FindFirstChild("HumanoidRootPart") or v_20.PrimaryPart or v_20:FindFirstChild("Torso") or v_20:FindFirstChild("UpperTorso") or v_20:FindFirstChild("Head"))
-            if v_48 and v_49 and v_49.Parent and 14 < v_50 then
+            if v_48 and v_49 and v_49.Parent and 14 < (v_48.Position - v_49.Position).Magnitude then
                 v_18 = v_49.Position
                 local v_51 = CFrame.new(v_49.Position.X, v_49.Position.Y - ((v_21 or v_22) and 30 or res_14 and v_23 or res_17), v_49.Position.Z)
                 local Angles_52 = CFrame.Angles
@@ -23390,7 +23391,7 @@ _L.Toggle_661 = _L.Toggle_661(_L.v_662, {
                                 r_9 = v_2 or ""
                                 r_9 = r_9:lower()
                                 r_10 = r_8:find("heaven")
-                                if r_10 and r_10 and tick() - v_11 < 4.5 and _L.v_641 or not r_10 and (r_10 and r_10 and tick() - v_12 < 4.5 and _L.v_641 or not r_10 and (r_10 and r_10 and tick() - v_13 < 4.5 and _L.v_641 or not r_10 and (r_10 and r_10 and tick() - v_14 < 4.5 and _L.v_641 or not r_10 and (r_10 and r_10 and tick() - v_15 < 4.5 and _L.v_641 or not r_10 and (r_10 and r_10 and tick() - v_16 < 4.5 and _L.v_641 or not r_10 and (r_10 and r_10 and tick() - v_17 < 4.5 and _L.v_641 or not r_10 and (r_10 and r_10 and tick() - v_18 < 4.5 and _L.v_641 or not r_10 and (r_10 and r_10 and tick() - v_19 < 4.5 and _L.v_641 or not r_10 and r_10 and tick() - v_20 < 4.5 and _L.v_641)))))))) then
+                                if r_10 and _L.v_641 then
                                     local Character_21 = v_36.Character
                                     local v_23 = Character_21 and Character_21:FindFirstChild("HumanoidRootPart")
                                     if v_23 and 6000 < v_23.Position.X and 6000 < v_23.Position.Z then
@@ -25461,7 +25462,7 @@ _L.fn_738 = function()
                     v_11 = tick()
                 end
                 local v_25 = _L.fn_681 and _L.fn_681() or _L.v_279 and _L.v_279.getServerHopDelay and _L.v_279.getServerHopDelay() or 0
-                if (v_16 == 0 or v_24 <= tick() - v_11) and _L.tbl_673.serverHopNoItems ~= false then
+                if (v_16 == 0 or v_25 <= tick() - v_11) and _L.tbl_673.serverHopNoItems ~= false then
                     _L.fn_692("Auto Requiem: No items on map to farm cash. Hopping server...")
                     _L.fn_677()
                     task_27.wait(3)
@@ -25542,7 +25543,7 @@ _L.fn_739 = function(arg1)
     end
     local v_8 = _L.tbl_673.standFarmTarget or {}
     local v_10 = _L.tbl_697[arg1]
-    if not (#v_8 == 0 or _L.fn_695(v_8, arg1) or v_9 and _L.fn_695(v_8, _L.tbl_697[arg1])) then
+    if not (#v_8 == 0 or _L.fn_695(v_8, arg1) or v_10 and _L.fn_695(v_8, v_10)) then
         return arg1, nil
     end
     if (v_36.PlayerStats and v_36.PlayerStats:FindFirstChild("Prestige") and v_36.PlayerStats.Prestige.Value or 0) < 1 then
@@ -26681,7 +26682,7 @@ _L.fn_759 = function()
                 task_27.wait(0.3)
                 break
             end
-            if v_36.Backpack and #v_36.Backpack:GetChildren() == 0 and tick() - v_10 < 1.5 and _L.tbl_673.standFarmRunning then
+            if v_36.Backpack and #v_36.Backpack:GetChildren() == 0 and _L.tbl_673.standFarmRunning then
                 if v_36.Backpack and 0 < #v_36.Backpack:GetChildren() then
                 else
                     task_27.wait(0.1)
@@ -30254,6 +30255,7 @@ _L.v_874 = function()
                 return
             end
             pcall(function()
+                local User_1 = arg2 and arg2.User
                 if type(arg1) == "string" and string.find(arg1, "Finisher:") and type(arg2) == "table" and (tostring(User_1) == LocalPlayer_2.Name or User_1 == LocalPlayer_2 or LocalPlayer_2.Character and User_1 == LocalPlayer_2.Character or LocalPlayer_2.Character and type(User_1) == "userdata" and User_1.Parent == LocalPlayer_2.Character) then
                     if _L.tbl_875.Enabled then
                         task_27.spawn(_L.fn_882)
@@ -34500,6 +34502,10 @@ end, function(err)
         pcall(rconsoleprint, "[RAILhub RUNTIME ERROR]\n" .. tb .. "\n")
     end
     pcall(function()
+        if getgenv then getgenv().RAILhub_YBA_Loaded = nil end
+        if _L and _L.v_248 and _L.v_248.ScreenGui then
+            _L.v_248.ScreenGui.Enabled = true
+        end
         if _L and type(_L._bootLog) == "function" then
             _L._bootLog("RUNTIME ERROR: " .. tb)
         end
