@@ -1,4 +1,6 @@
 local _L = {}
+local _VARARGS = ...
+local _mainOk, _mainErr = xpcall(function()
 
 local DEV_MODE = true
 if getgenv and getgenv().RAILHUB_DEV_MODE ~= nil then
@@ -8,7 +10,7 @@ elseif rawget(_G, "RAILHUB_DEV_MODE") ~= nil then
 elseif shared and shared.RAILHUB_DEV_MODE ~= nil then
     DEV_MODE = shared.RAILHUB_DEV_MODE == true
 end
-local v_1 = ...
+local v_1 = _VARARGS
 local v_2 = "3d037b4dcc5d6996"
 local v_3 = "free"
 local v_4 = false ~= false
@@ -20,6 +22,7 @@ if type(v_1) ~= "table" or type(v_1.token) ~= "string" or v_1.token == "" then
     end
 end
 local fn_7 = function(arg1)
+    warn("[RAILhub FATAL]", tostring(arg1))
     local r_1, r_2 = pcall(game.GetService, game, "Players")
     local v_3 = r_1 and r_2 and r_2.LocalPlayer or nil
     if v_3 then
@@ -439,6 +442,13 @@ pcall(function()
     end
 end)
 local fn_51 = function(arg1)
+    local _msg = tostring(arg1)
+    local _low = _msg:lower()
+    if _low:find("error", 1, true) or _low:find("fail", 1, true) or _low:find("warn", 1, true) or _low:find("timeout", 1, true) then
+        warn("[RAILhub]", _msg)
+    else
+        print("[RAILhub]", _msg)
+    end
     pcall(function()
         if type(makefolder) == "function" and type(isfolder) == "function" and not isfolder("RAILhubYBA") then
             makefolder("RAILhubYBA")
@@ -454,6 +464,7 @@ local fn_51 = function(arg1)
         end
     end)
 end
+_L._bootLog = fn_51
 fn_51("exec start")
 pcall(function()
     if getgenv then
@@ -5671,9 +5682,12 @@ _L.v_235 = _L.v_234:gsub("while%s+not%s+continue%s+do%s+RunService%.RenderSteppe
 _L.v_234 = _L.v_235
 _L.v_235 = _L.v_234:gsub("ContentProvider:PreloadAsync%(assetList%)", "task.spawn(function() pcall(function() ContentProvider:PreloadAsync(assetList) end) end)")
 _L.v_234 = _L.v_235
-_L.v_235 = loadstring
-_L.v_235 = _L.v_235(_L.v_234)
-_L.v_235 = _L.v_235()
+local _mlFn, _mlErr = loadstring(_L.v_234)
+if not _mlFn then
+    warn("[RAILhub MacLib Compile Error]", tostring(_mlErr))
+    error("[RAILhub MacLib Compile Error] " .. tostring(_mlErr), 0)
+end
+_L.v_235 = _mlFn()
 _L.v_211 = _L.v_235
 _L.v_235 = fn_51
 _L.v_235("maclib loaded")
@@ -34478,3 +34492,20 @@ task_27.spawn(function()
         end
     end
 end)
+
+end, function(err)
+    local tb = (debug and debug.traceback and debug.traceback(tostring(err), 2)) or tostring(err)
+    warn("[RAILhub RUNTIME ERROR]\n" .. tb)
+    if type(rconsoleprint) == "function" then
+        pcall(rconsoleprint, "[RAILhub RUNTIME ERROR]\n" .. tb .. "\n")
+    end
+    pcall(function()
+        if _L and type(_L._bootLog) == "function" then
+            _L._bootLog("RUNTIME ERROR: " .. tb)
+        end
+    end)
+    return tb
+end)
+if not _mainOk then
+    error(_mainErr, 0)
+end
